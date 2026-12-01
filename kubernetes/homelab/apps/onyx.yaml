@@ -294,7 +294,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: model-server
-          image: docker.io/onyxdotapp/onyx-model-server:v4.9.8@sha256:c9c681009a3f43ed6c5a4afa60ec5cb769726c5c93dc8b5e35e3042e8eaf9a60
+          image: docker.io/onyxdotapp/onyx-model-server:v4.9.9@sha256:b6fa8d5ad07428b71ba0b4a813868eb0973fc53bb1b84cad7fcf40068f515e9d
           envFrom:
             - configMapRef:
                 name: onyx-env
@@ -353,7 +353,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: api
-          image: docker.io/onyxdotapp/onyx-backend:v4.9.8@sha256:40d5f27c51a43dc4003a375c65268d41d9683a6a77665b33dd66c34d841bb153
+          image: docker.io/onyxdotapp/onyx-backend:v4.9.9@sha256:b8077b4d267a6a507d02ead4d5b7f3bdec1709aa4b84d4b833fb13df126dada7
           command:
             - /bin/sh
             - -c
@@ -416,7 +416,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: background
-          image: docker.io/onyxdotapp/onyx-backend:v4.9.8@sha256:40d5f27c51a43dc4003a375c65268d41d9683a6a77665b33dd66c34d841bb153
+          image: docker.io/onyxdotapp/onyx-backend:v4.9.9@sha256:b8077b4d267a6a507d02ead4d5b7f3bdec1709aa4b84d4b833fb13df126dada7
           command: ["/app/scripts/supervisord_entrypoint.sh"]
           envFrom:
             - configMapRef:
@@ -447,7 +447,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: mcp
-          image: docker.io/onyxdotapp/onyx-backend:v4.9.8@sha256:40d5f27c51a43dc4003a375c65268d41d9683a6a77665b33dd66c34d841bb153
+          image: docker.io/onyxdotapp/onyx-backend:v4.9.9@sha256:b8077b4d267a6a507d02ead4d5b7f3bdec1709aa4b84d4b833fb13df126dada7
           command: ["python", "-m", "onyx.mcp_server_main"]
           envFrom:
             - configMapRef:
@@ -497,7 +497,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: web
-          image: docker.io/onyxdotapp/onyx-web-server:v4.9.8@sha256:a11ae718ec02b15b04570bbf8920219a6c555542e5f5684e3bdfd21aff12c4dd
+          image: docker.io/onyxdotapp/onyx-web-server:v4.9.9@sha256:161e1a6b4c56017dfef51977c1d735f0ce12b4fd8827f9dfbcd3822f85115b7e
           envFrom:
             - configMapRef:
                 name: onyx-env
