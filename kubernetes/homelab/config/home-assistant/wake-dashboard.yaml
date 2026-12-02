@@ -1,0 +1,113 @@
+# Wake-up dashboard (config/home-assistant/wake_alarm.yaml).
+title: Wake-up
+views:
+  - title: Wake-up
+    path: "0"
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Alarm
+          - type: tile
+            entity: sensor.wake_status
+            name: Status
+            grid_options:
+              columns: full
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.wake_phase
+                state_not: idle
+              - condition: state
+                entity: input_select.wake_phase
+                state_not: awake
+            card:
+              type: entities
+              title: Answer to stop it
+              entities:
+                - entity: input_text.wake_question
+                  name: Question
+                - entity: input_text.wake_answer
+                  name: Your answer
+          - type: tile
+            entity: input_boolean.wake_alarm_enabled
+            name: Alarm on
+            features_position: inline
+            features:
+              - type: toggle
+          - type: entities
+            entities:
+              - entity: input_datetime.wake_time
+                name: Wake-up time
+          - type: tile
+            entity: counter.wake_checkins
+            name: Check-ins done
+          - type: tile
+            entity: timer.wake_next_checkin
+            name: Next check-in
+          - type: tile
+            entity: timer.wake_answer_deadline
+            name: Answer within
+      - type: grid
+        cards:
+          - type: heading
+            heading: Test
+          - type: button
+            name: Test whole alarm
+            icon: mdi:play-circle
+            tap_action:
+              action: perform-action
+              perform_action: script.wake_test
+          - type: button
+            name: Stop test
+            icon: mdi:stop-circle
+            tap_action:
+              action: perform-action
+              perform_action: script.wake_stop_test
+          - type: markdown
+            content: >
+              The test runs everything with **1-minute** check-ins, **2**
+              check-ins and quiet volume. Answer the sum to go to the next
+              step; skip a check-in to see it start over.
+          - type: heading
+            heading: Ready for tomorrow?
+          - type: tile
+            entity: sensor.wake_readiness
+            name: Readiness
+          - type: markdown
+            content: >
+              {% set p = state_attr('sensor.wake_readiness', 'problems') or [] %}
+              {% if p %}{% for x in p %}- {{ x }}
+              {% endfor %}{% else %}Speakers, lights and phone are all reachable.{% endif %}
+      - type: grid
+        cards:
+          - type: heading
+            heading: Settings
+          - type: entities
+            entities:
+              - entity: input_number.wake_checkin_minutes
+              - entity: input_number.wake_checkin_count
+              - entity: input_number.wake_answer_minutes
+              - entity: input_number.wake_volume
+              - entity: input_text.wake_phone_notify
+              - entity: input_text.wake_nfc_tag
+          - type: entities
+            title: Devices
+            show_header_toggle: false
+            entities:
+              - entity: group.wake_speakers
+              - entity: group.wake_lights
+      - type: grid
+        cards:
+          - type: heading
+            heading: History
+          - type: logbook
+            hours_to_show: 48
+            target:
+              entity_id:
+                - input_select.wake_phase
+                - counter.wake_checkins
+                - input_boolean.wake_alarm_enabled
+                - input_datetime.wake_time

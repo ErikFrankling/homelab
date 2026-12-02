@@ -1,0 +1,628 @@
+# Wake-up alarm that is hard to sleep through (Erik, 2026-12-02).
+#
+# At the wake time: the speakers play config/home-assistant/alarm.mp3 at full
+# volume, the lights flash, and the phone (Home Assistant app) speaks a sum
+# over its alarm stream. It stops ringing only when the sum is answered (on
+# the Wake-up dashboard or in the phone notification) or the NFC tag is
+# scanned. Then every 10 minutes for an hour a new sum arrives; one not
+# answered within 3 minutes starts the alarm, and the hour, again.
+#
+# Hardware lives in three places, filled in when it is set up:
+#   group.wake_speakers  media players (Sonos/Cast)
+#   group.wake_lights    lights
+#   input_text.wake_phone_notify  notify service of the phone, without
+#                                 "notify." (e.g. mobile_app_pixel_9)
+# The Test button runs the whole thing with short timings and lower volume.
+# A real run can only be ended early with script.wake_abort (Settings ->
+# Scripts), on purpose not on the dashboard.
+
+group:
+  wake_speakers:
+    name: Wake speakers
+    entities: []
+  wake_lights:
+    name: Wake lights
+    entities: []
+
+input_boolean:
+  wake_alarm_enabled:
+    name: Wake-up alarm
+    icon: mdi:alarm
+  wake_test_run:
+    name: Wake test run
+    icon: mdi:test-tube
+
+input_datetime:
+  wake_time:
+    name: Wake-up time
+    has_date: false
+    has_time: true
+    icon: mdi:clock-outline
+  wake_last_start:
+    name: Wake last start
+    has_date: true
+    has_time: true
+
+input_select:
+  wake_phase:
+    name: Wake phase
+    options:
+      - idle
+      - ringing
+      - awake
+      - checkin
+    icon: mdi:sleep
+
+input_text:
+  wake_question:
+    name: Wake question
+    max: 40
+  wake_expected:
+    name: Wake expected answer
+    max: 10
+    mode: password
+  wake_answer:
+    name: Answer
+    max: 10
+    icon: mdi:calculator
+  wake_phone_notify:
+    name: Phone notify service
+    max: 100
+    icon: mdi:cellphone
+  wake_nfc_tag:
+    name: NFC tag id
+    max: 100
+    icon: mdi:nfc
+
+input_number:
+  wake_checkin_minutes:
+    name: Minutes between check-ins
+    min: 1
+    max: 30
+    step: 1
+    unit_of_measurement: min
+  wake_checkin_count:
+    name: Check-ins to finish
+    min: 1
+    max: 12
+    step: 1
+  wake_answer_minutes:
+    name: Minutes to answer a check-in
+    min: 1
+    max: 10
+    step: 1
+    unit_of_measurement: min
+  wake_volume:
+    name: Alarm volume
+    min: 10
+    max: 100
+    step: 5
+    unit_of_measurement: "%"
+
+counter:
+  wake_checkins:
+    name: Check-ins done
+    initial: 0
+    step: 1
+    restore: true
+
+timer:
+  wake_next_checkin:
+    name: Next check-in
+    restore: true
+  wake_answer_deadline:
+    name: Check-in answer deadline
+    restore: true
+
+template:
+  - sensor:
+      - name: Wake readiness
+        unique_id: wake_readiness
+        icon: mdi:clipboard-check-outline
+        state: >
+          {{ 'ready' if this.attributes.get('problems', ['x']) | count == 0 else 'not ready' }}
+        attributes:
+          problems: >
+            {% set p = namespace(l=[]) %}
+            {% set speakers = state_attr('group.wake_speakers', 'entity_id') or [] %}
+            {% if speakers | count == 0 %}{% set p.l = p.l + ['no speaker set up'] %}{% endif %}
+            {% for s in speakers if states(s) in ['unavailable', 'unknown'] %}{% set p.l = p.l + [s ~ ' is offline'] %}{% endfor %}
+            {% set lights = state_attr('group.wake_lights', 'entity_id') or [] %}
+            {% for l in lights if states(l) in ['unavailable', 'unknown'] %}{% set p.l = p.l + [l ~ ' is offline'] %}{% endfor %}
+            {% if states('input_text.wake_phone_notify') in ['', 'unknown', 'unavailable'] %}{% set p.l = p.l + ['phone app not connected'] %}{% endif %}
+            {% if is_state('input_boolean.wake_alarm_enabled', 'off') %}{% set p.l = p.l + ['alarm is switched off'] %}{% endif %}
+            {{ p.l }}
+      - name: Wake status
+        unique_id: wake_status
+        icon: mdi:alarm-light
+        state: >
+          {% set phase = states('input_select.wake_phase') %}
+          {% set n = states('counter.wake_checkins') | int(0) %}
+          {% set total = states('input_number.wake_checkin_count') | int(6) %}
+          {% if phase == 'ringing' %}Ringing: answer {{ states('input_text.wake_question') }}
+          {% elif phase == 'checkin' %}Check-in {{ n + 1 }}/{{ total }}: answer {{ states('input_text.wake_question') }}
+          {% elif phase == 'awake' %}Awake, {{ n }}/{{ total }} check-ins done
+          {% elif is_state('input_boolean.wake_alarm_enabled', 'on') %}Next alarm {{ states('input_datetime.wake_time')[:5] }}
+          {% else %}Alarm off{% endif %}
+
+rest_command:
+  # Warn Erik's phone through notify-gateway (homelab docs/notifications.md),
+  # which works without the Home Assistant app.
+  wake_notify_erik:
+    url: http://notify-gateway.homelab.svc/v1/notify
+    method: POST
+    headers:
+      Authorization: !env_var NOTIFY_AUTHORIZATION
+    content_type: application/json
+    payload: >
+      {{ {"title": title, "message": message, "priority": "normal",
+          "url": "https://ha.erikfrankling.duckdns.org/dashboard-wake/0",
+          "tag": "wake-alarm"} | to_json }}
+
+script:
+  wake_new_question:
+    alias: Wake - new question
+    mode: queued
+    sequence:
+      - variables:
+          a: "{{ range(6, 10) | random }}"
+          b: "{{ range(13, 30) | random }}"
+          c: "{{ range(11, 60) | random }}"
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.wake_question
+        data:
+          value: "{{ a }} × {{ b }} + {{ c }}"
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.wake_expected
+        data:
+          value: "{{ a * b + c }}"
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.wake_answer
+        data:
+          value: ""
+
+  wake_start:
+    alias: Wake - start
+    mode: single
+    fields:
+      test:
+        description: Short timings and lower volume
+        example: false
+    sequence:
+      - action: "input_boolean.turn_{{ 'on' if test | default(false) else 'off' }}"
+        target:
+          entity_id: input_boolean.wake_test_run
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.wake_last_start
+        data:
+          datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"
+      - action: timer.cancel
+        target:
+          entity_id:
+            - timer.wake_next_checkin
+            - timer.wake_answer_deadline
+      - action: counter.reset
+        target:
+          entity_id: counter.wake_checkins
+      - action: script.wake_new_question
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.wake_phase
+        data:
+          option: ringing
+      - action: script.turn_on
+        target:
+          entity_id: script.wake_ring_once
+
+  wake_test:
+    alias: Wake - test the whole alarm now
+    icon: mdi:play-circle
+    mode: single
+    sequence:
+      - condition: state
+        entity_id: input_select.wake_phase
+        state: idle
+      - action: script.wake_start
+        data:
+          test: true
+
+  wake_stop_test:
+    alias: Wake - stop the test
+    icon: mdi:stop-circle
+    mode: single
+    sequence:
+      - condition: state
+        entity_id: input_boolean.wake_test_run
+        state: "on"
+      - action: script.wake_abort
+
+  wake_abort:
+    alias: Wake - abort the alarm (emergency)
+    mode: single
+    sequence:
+      - action: timer.cancel
+        target:
+          entity_id:
+            - timer.wake_next_checkin
+            - timer.wake_answer_deadline
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.wake_phase
+        data:
+          option: idle
+      - action: script.wake_silence
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.wake_test_run
+
+  wake_silence:
+    alias: Wake - silence speakers and phone
+    mode: queued
+    sequence:
+      - action: script.turn_off
+        target:
+          entity_id: script.wake_ring_once
+      - variables:
+          speakers: "{{ state_attr('group.wake_speakers', 'entity_id') or [] }}"
+          phone: "{{ states('input_text.wake_phone_notify') }}"
+      - if: "{{ speakers | count > 0 }}"
+        then:
+          - action: media_player.media_stop
+            continue_on_error: true
+            target:
+              entity_id: "{{ speakers }}"
+      - if: "{{ phone not in ['', 'unknown', 'unavailable'] }}"
+        then:
+          - action: "notify.{{ phone }}"
+            continue_on_error: true
+            data:
+              message: clear_notification
+              data:
+                tag: wake
+
+  # One round of noise. Called every 30 s while ringing, once per check-in.
+  wake_ring_once:
+    alias: Wake - ring once
+    mode: single
+    max_exceeded: silent
+    fields:
+      soft:
+        description: A check-in reminder rather than the full alarm
+        example: false
+    sequence:
+      - variables:
+          soft: "{{ soft | default(false) }}"
+          test: "{{ is_state('input_boolean.wake_test_run', 'on') }}"
+          speakers: "{{ state_attr('group.wake_speakers', 'entity_id') or [] }}"
+          lights: "{{ state_attr('group.wake_lights', 'entity_id') or [] }}"
+          phone: "{{ states('input_text.wake_phone_notify') }}"
+          volume: >
+            {% set v = states('input_number.wake_volume') | float(100) / 100 %}
+            {{ [v, 0.3] | min if test else (v * 0.7 if soft else v) }}
+          question: "{{ states('input_text.wake_question') }}"
+          title: "{{ ('TEST: ' if test else '') ~ ('Check-in: are you up?' if soft else 'Wake up!') }}"
+      - parallel:
+          - if: "{{ speakers | count > 0 }}"
+            then:
+              - action: media_player.turn_on
+                continue_on_error: true
+                target:
+                  entity_id: "{{ speakers }}"
+              - action: media_player.volume_set
+                continue_on_error: true
+                target:
+                  entity_id: "{{ speakers }}"
+                data:
+                  volume_level: "{{ volume }}"
+              - action: media_player.play_media
+                continue_on_error: true
+                target:
+                  entity_id: "{{ speakers }}"
+                data:
+                  media_content_id: http://192.168.50.100:8123/local/wake/alarm.mp3
+                  media_content_type: music
+          - if: "{{ phone not in ['', 'unknown', 'unavailable'] }}"
+            then:
+              # The question, with an Answer field, on the alarm channel.
+              - action: "notify.{{ phone }}"
+                continue_on_error: true
+                data:
+                  title: "{{ title }}"
+                  message: "What is {{ question }}?"
+                  data:
+                    tag: wake
+                    channel: alarm_stream
+                    priority: high
+                    ttl: 0
+                    persistent: true
+                    sticky: "true"
+                    clickAction: /dashboard-wake/0
+                    actions:
+                      - action: REPLY
+                        title: Answer
+              # Spoken out loud over the alarm stream at full volume.
+              - action: "notify.{{ phone }}"
+                continue_on_error: true
+                data:
+                  message: TTS
+                  data:
+                    tts_text: >
+                      {{ 'Test. ' if test else '' }}{{ 'Check in.' if soft else 'Wake up Erik!' }}
+                      What is {{ question | replace('×', 'times') }}?
+                    media_stream: "{{ 'alarm_stream' if test else 'alarm_stream_max' }}"
+                    ttl: 0
+                    priority: high
+          - if: "{{ lights | count > 0 }}"
+            then:
+              - repeat:
+                  count: "{{ 2 if soft else 6 }}"
+                  sequence:
+                    - action: light.turn_on
+                      continue_on_error: true
+                      target:
+                        entity_id: "{{ lights }}"
+                      data:
+                        brightness_pct: 100
+                        rgb_color: [255, 0, 0]
+                    - delay: 1
+                    - action: light.turn_on
+                      continue_on_error: true
+                      target:
+                        entity_id: "{{ lights }}"
+                      data:
+                        brightness_pct: 100
+                        color_temp_kelvin: 6000
+                    - delay: 1
+
+automation:
+  - id: wake_alarm_start
+    alias: Wake - start at the wake time
+    mode: single
+    triggers:
+      - trigger: time
+        at: input_datetime.wake_time
+      # Home Assistant was down at the wake time: start late, up to 45 min.
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - condition: state
+        entity_id: input_boolean.wake_alarm_enabled
+        state: "on"
+      - condition: state
+        entity_id: input_select.wake_phase
+        state: idle
+      - condition: template
+        value_template: >
+          {% set t = today_at(states('input_datetime.wake_time')) %}
+          {% set last = states('input_datetime.wake_last_start') | as_datetime(none) %}
+          {{ t <= now() < t + timedelta(minutes=45)
+             and (last is none or last | as_local < t) }}
+    actions:
+      - action: script.wake_start
+        data:
+          test: false
+
+  - id: wake_alarm_keep_ringing
+    alias: Wake - keep ringing every 30 s
+    mode: single
+    triggers:
+      - trigger: time_pattern
+        seconds: /30
+    conditions:
+      - condition: state
+        entity_id: input_select.wake_phase
+        state: ringing
+    actions:
+      - action: script.turn_on
+        target:
+          entity_id: script.wake_ring_once
+
+  # Answers from the Home Assistant app: the Answer field of the notification.
+  - id: wake_alarm_phone_reply
+    alias: Wake - answer from the phone notification
+    mode: queued
+    triggers:
+      - trigger: event
+        event_type: mobile_app_notification_action
+        event_data:
+          action: REPLY
+    actions:
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.wake_answer
+        data:
+          value: "{{ trigger.event.data.reply_text | default('') | trim }}"
+
+  - id: wake_alarm_nfc
+    alias: Wake - NFC tag stops the ringing
+    mode: single
+    triggers:
+      - trigger: event
+        event_type: tag_scanned
+    conditions:
+      - "{{ states('input_text.wake_nfc_tag') not in ['', 'unknown'] and trigger.event.data.tag_id == states('input_text.wake_nfc_tag') }}"
+      - condition: state
+        entity_id: input_select.wake_phase
+        state: [ringing, checkin]
+    actions:
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.wake_answer
+        data:
+          value: "{{ states('input_text.wake_expected') }}"
+
+  - id: wake_alarm_answer
+    alias: Wake - check an answer
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: input_text.wake_answer
+    conditions:
+      - "{{ trigger.to_state.state not in ['', 'unknown', 'unavailable'] }}"
+      - condition: state
+        entity_id: input_select.wake_phase
+        state: [ringing, checkin]
+    actions:
+      - variables:
+          correct: >
+            {{ trigger.to_state.state | trim | int(-1) == states('input_text.wake_expected') | int(-2) }}
+          phase: "{{ states('input_select.wake_phase') }}"
+          test: "{{ is_state('input_boolean.wake_test_run', 'on') }}"
+          interval: "{{ 1 if test else states('input_number.wake_checkin_minutes') | int(10) }}"
+          total: "{{ 2 if test else states('input_number.wake_checkin_count') | int(6) }}"
+          done: "{{ states('counter.wake_checkins') | int(0) + (1 if phase == 'checkin' else 0) }}"
+          phone: "{{ states('input_text.wake_phone_notify') }}"
+          lights: "{{ state_attr('group.wake_lights', 'entity_id') or [] }}"
+      - if: "{{ not correct }}"
+        then:
+          - action: input_text.set_value
+            target:
+              entity_id: input_text.wake_answer
+            data:
+              value: ""
+          - stop: Wrong answer
+      - action: script.wake_silence
+      - action: timer.cancel
+        target:
+          entity_id: timer.wake_answer_deadline
+      - if: "{{ phase == 'checkin' }}"
+        then:
+          - action: counter.increment
+            target:
+              entity_id: counter.wake_checkins
+      - if: "{{ lights | count > 0 }}"
+        then:
+          - action: light.turn_on
+            continue_on_error: true
+            target:
+              entity_id: "{{ lights }}"
+            data:
+              brightness_pct: 100
+              color_temp_kelvin: 5000
+      - if: "{{ done >= total }}"
+        then:
+          - action: input_select.select_option
+            target:
+              entity_id: input_select.wake_phase
+            data:
+              option: idle
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.wake_test_run
+          - if: "{{ phone not in ['', 'unknown', 'unavailable'] }}"
+            then:
+              - action: "notify.{{ phone }}"
+                continue_on_error: true
+                data:
+                  title: "{{ 'TEST: ' if test else '' }}Good morning"
+                  message: All {{ total }} check-ins done. The alarm is finished.
+                  data:
+                    tag: wake-done
+        else:
+          - action: input_select.select_option
+            target:
+              entity_id: input_select.wake_phase
+            data:
+              option: awake
+          - action: timer.start
+            target:
+              entity_id: timer.wake_next_checkin
+            data:
+              duration: "{{ '00:%02d:00' | format(interval) }}"
+          - if: "{{ phone not in ['', 'unknown', 'unavailable'] }}"
+            then:
+              - action: "notify.{{ phone }}"
+                continue_on_error: true
+                data:
+                  title: "{{ 'TEST: ' if test else '' }}Stay up"
+                  message: >
+                    {{ done }}/{{ total }} check-ins done. The next one comes in
+                    {{ interval }} min; miss it and the alarm starts over.
+                  data:
+                    tag: wake-progress
+
+  - id: wake_alarm_checkin_due
+    alias: Wake - check-in due
+    mode: single
+    triggers:
+      - trigger: event
+        event_type: timer.finished
+        event_data:
+          entity_id: timer.wake_next_checkin
+    conditions:
+      - condition: state
+        entity_id: input_select.wake_phase
+        state: awake
+    actions:
+      - variables:
+          test: "{{ is_state('input_boolean.wake_test_run', 'on') }}"
+          minutes: "{{ 1 if test else states('input_number.wake_answer_minutes') | int(3) }}"
+      - action: script.wake_new_question
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.wake_phase
+        data:
+          option: checkin
+      - action: timer.start
+        target:
+          entity_id: timer.wake_answer_deadline
+        data:
+          duration: "{{ '00:%02d:00' | format(minutes) }}"
+      - action: script.turn_on
+        target:
+          entity_id: script.wake_ring_once
+        data:
+          variables:
+            soft: true
+
+  - id: wake_alarm_checkin_missed
+    alias: Wake - missed check-in starts over
+    mode: single
+    triggers:
+      - trigger: event
+        event_type: timer.finished
+        event_data:
+          entity_id: timer.wake_answer_deadline
+    conditions:
+      - condition: state
+        entity_id: input_select.wake_phase
+        state: checkin
+    actions:
+      - action: counter.reset
+        target:
+          entity_id: counter.wake_checkins
+      - action: script.wake_new_question
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.wake_phase
+        data:
+          option: ringing
+      - action: script.turn_on
+        target:
+          entity_id: script.wake_ring_once
+
+  # The night before: tell Erik while there is still time to fix it.
+  - id: wake_alarm_readiness
+    alias: Wake - evening readiness check
+    mode: single
+    triggers:
+      - trigger: time
+        at: "22:30:00"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.wake_alarm_enabled
+        state: "on"
+      - condition: state
+        entity_id: sensor.wake_readiness
+        state: not ready
+    actions:
+      - action: rest_command.wake_notify_erik
+        data:
+          title: Wake-up alarm is not ready
+          message: >
+            {{ state_attr('sensor.wake_readiness', 'problems') | join(', ') }}.
+            Alarm at {{ states('input_datetime.wake_time')[:5] }}.

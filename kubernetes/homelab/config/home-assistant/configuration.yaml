@@ -1,0 +1,56 @@
+# Home Assistant (apps/home-assistant.yaml, https://ha.erikfrankling.duckdns.org).
+# Mounted read-only from the home-assistant-config ConfigMap; everything HA
+# writes itself (.storage, the database, UI-made automations) is on the PVC.
+default_config:
+
+homeassistant:
+  name: Home
+  time_zone: Europe/Stockholm
+  country: SE
+  currency: SEK
+  unit_system: metric
+  latitude: 59.33
+  longitude: 18.07
+  elevation: 20
+  # Speakers fetch /local/ media from here: plain HTTP on the node, because
+  # Cast/Sonos devices resolve names with their own DNS.
+  internal_url: http://192.168.50.100:8123
+  external_url: https://ha.erikfrankling.duckdns.org
+  # No separate password on Erik's network (homelab AGENTS.md): the LAN, the
+  # tailnet and the node itself go straight in as the owner. Nothing outside
+  # reaches HA: the route is lan-only and the router forwards no ports.
+  auth_providers:
+    - type: trusted_networks
+      trusted_networks:
+        - 192.168.50.0/24
+        - 100.64.0.0/10
+        - 127.0.0.1
+      allow_bypass_login: true
+    - type: homeassistant
+  packages: !include_dir_named packages
+
+# HTTP settings (X-Forwarded-For from Traefik, trusted proxies 10.42.0.0/16,
+# 10.43.0.0/16, 192.168.50.100) live in HA storage since 2026.11 (.storage/http),
+# set once over the websocket (http/config/configure, then http/config/promote);
+# an http: block here would only be migrated once and then ignored.
+
+recorder:
+  purge_keep_days: 14
+
+logger:
+  default: warning
+
+# UI-made automations, scripts and scenes, on the PVC (an init container
+# creates the files).
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml
+
+lovelace:
+  dashboards:
+    dashboard-wake:
+      mode: yaml
+      filename: dashboards/wake.yaml
+      title: Wake-up
+      icon: mdi:alarm-light
+      show_in_sidebar: true

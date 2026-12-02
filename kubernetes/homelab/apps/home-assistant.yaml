@@ -1,0 +1,179 @@
+# Home Assistant (https://ha.erikfrankling.duckdns.org, lan-only) with the
+# Matter server beside it. First job: the wake-up alarm
+# (config/home-assistant/wake_alarm.yaml, dashboard "Wake-up").
+#
+# Host network: Sonos/Cast discovery (mDNS, SSDP), Sonos event callbacks and
+# Matter (IPv6 link-local, mDNS) all need the LAN itself. HA listens on
+# 192.168.50.100:8123, the Matter server only on 127.0.0.1:5580.
+# Config: the home-assistant-config ConfigMap (kustomization.yaml), mounted
+# file by file; everything HA writes is on the home-assistant-data PVC.
+# No login on the LAN and tailnet (trusted_networks), see configuration.yaml.
+# HTTP settings live in HA's storage since 2026.11, see configuration.yaml.
+# Setup notes, the API token and the phone app: docs/home-assistant.md.
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: home-assistant-data
+  annotations:
+    # Devices, pairings and history can't be rebuilt from the repo.
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+  storageClassName: local-path
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: matter-server-data
+  annotations:
+    # The Matter fabric: losing it means pairing every device again.
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+  storageClassName: local-path
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: home-assistant
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: home-assistant
+  strategy:
+    # Host ports and ReadWriteOnce volumes: never two at once.
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: home-assistant
+    spec:
+      automountServiceAccountToken: false
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+      initContainers:
+        # Files the UI editors write to; configuration.yaml includes them.
+        - name: ui-files
+          image: ghcr.io/home-assistant/home-assistant:2026.11.3@sha256:24e541ddae5818bf8eb27898b9ba00d0c344a655aa5097e9e9bd4b19356be847
+          command:
+            - sh
+            - -c
+            - |
+              cd /config
+              [ -s automations.yaml ] || echo '[]' > automations.yaml
+              touch scripts.yaml scenes.yaml
+          volumeMounts:
+            - name: data
+              mountPath: /config
+      containers:
+        - name: home-assistant
+          image: ghcr.io/home-assistant/home-assistant:2026.11.3@sha256:24e541ddae5818bf8eb27898b9ba00d0c344a655aa5097e9e9bd4b19356be847
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: TZ
+              value: Europe/Stockholm
+            - name: NOTIFY_AUTHORIZATION
+              valueFrom:
+                secretKeyRef:
+                  name: home-assistant-secrets
+                  key: notify-authorization
+          ports:
+            - containerPort: 8123
+              name: http
+              protocol: TCP
+          startupProbe:
+            tcpSocket:
+              port: 8123
+            periodSeconds: 10
+            failureThreshold: 60
+          livenessProbe:
+            tcpSocket:
+              port: 8123
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 5
+          readinessProbe:
+            httpGet:
+              path: /manifest.json
+              port: 8123
+            periodSeconds: 15
+            timeoutSeconds: 5
+          resources:
+            limits:
+              memory: 1536Mi
+            requests:
+              memory: 400Mi
+          volumeMounts:
+            - name: data
+              mountPath: /config
+            - name: config
+              mountPath: /config/configuration.yaml
+              subPath: configuration.yaml
+              readOnly: true
+            - name: config
+              mountPath: /config/packages/wake_alarm.yaml
+              subPath: wake_alarm.yaml
+              readOnly: true
+            - name: config
+              mountPath: /config/dashboards/wake.yaml
+              subPath: wake-dashboard.yaml
+              readOnly: true
+            - name: config
+              mountPath: /config/www/wake/alarm.mp3
+              subPath: alarm.mp3
+              readOnly: true
+        - name: matter-server
+          image: ghcr.io/matter-js/matterjs-server:1.6.1@sha256:5591f9f65926ca4b13b34cfd9c9888cb9d9ee9f147fe0b04c8e025cbeeee0eb7
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: LISTEN_ADDRESS
+              value: 127.0.0.1
+            - name: PRIMARY_INTERFACE
+              value: eth0
+            - name: STORAGE_PATH
+              value: /data
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              memory: 120Mi
+          volumeMounts:
+            - name: matter
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: home-assistant-data
+        - name: matter
+          persistentVolumeClaim:
+            claimName: matter-server-data
+        - name: config
+          configMap:
+            name: home-assistant-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: home-assistant
+spec:
+  ports:
+    - name: http
+      port: 8123
+      protocol: TCP
+      targetPort: 8123
+  selector:
+    app.kubernetes.io/name: home-assistant

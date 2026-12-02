@@ -85,6 +85,19 @@ endpoints:
       timeout: 20s
     conditions:
       - "[STATUS] == 200"
+  # Home Assistant (apps/home-assistant.yaml): the wake-up alarm runs here.
+  - name: home-assistant
+    group: phone
+    headers:
+      Connection: close
+    url: https://ha.erikfrankling.duckdns.org/manifest.json
+    interval: 2m
+    client:
+      proxy-url: http://127.0.0.1:1055
+      timeout: 20s
+    conditions:
+      - "[STATUS] == 200"
+      - "[RESPONSE_TIME] < 5000"
   - name: school
     group: phone
     headers:
