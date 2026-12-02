@@ -10,7 +10,8 @@
 # Hardware lives in three places, filled in when it is set up:
 #   group.wake_speakers  media players (Sonos/Cast)
 #   group.wake_lights    lights
-#   input_text.wake_phone_notify  notify service of the phone, without
+#   input_text.wake_phone_notify  notify service of the phone (set by itself
+#                                 when the app connects), without
 #                                 "notify." (e.g. mobile_app_pixel_9)
 # The Test button runs the whole thing with short timings and lower volume.
 # A real run can only be ended early with script.wake_abort (Settings ->
@@ -626,3 +627,29 @@ automation:
           message: >
             {{ state_attr('sensor.wake_readiness', 'problems') | join(', ') }}.
             Alarm at {{ states('input_datetime.wake_time')[:5] }}.
+
+  # The first phone that installs the Home Assistant app becomes the alarm
+  # phone, so Erik types nothing.
+  - id: wake_alarm_adopt_phone
+    alias: Wake - use the first phone app that connects
+    mode: queued
+    triggers:
+      - trigger: event
+        event_type: service_registered
+        event_data:
+          domain: notify
+    conditions:
+      - "{{ trigger.event.data.service.startswith('mobile_app_') }}"
+      - "{{ states('input_text.wake_phone_notify') in ['', 'unknown', 'unavailable'] }}"
+    actions:
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.wake_phone_notify
+        data:
+          value: "{{ trigger.event.data.service }}"
+      - action: "notify.{{ trigger.event.data.service }}"
+        data:
+          title: Wake-up alarm connected
+          message: >
+            This phone will ring for the wake-up alarm. Try it from the
+            Wake-up dashboard: Test whole alarm.
