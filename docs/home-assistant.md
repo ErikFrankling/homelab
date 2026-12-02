@@ -23,9 +23,11 @@ http/config/configure  {"config": {"server_port": 8123, "use_x_forwarded_for": t
 http/config/promote    (after the restart, within 5 minutes)
 ```
 
-The owner's password exists only for HA's own fallback login and is stored in
-secret `home-assistant-admin` (`password`). A long-lived token for agents and
-tests is in the same secret (`agent-token`). Neither is in Git.
+The owner (`erik`) password exists only for HA's own fallback login. It is
+in SOPS secret `secrets/home-assistant-admin.enc.yaml` (`password`), together
+with a long-lived API token for agents and tests (`agent-token`). Onboarding
+was done with `ops/home-assistant/onboard.py`; the HTTP settings were set with
+`ops/home-assistant/http-config.py` (`configure`, then `promote`).
 
 ## What is declared in Git
 

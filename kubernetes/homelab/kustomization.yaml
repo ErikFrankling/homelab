@@ -74,6 +74,7 @@ resources:
   - secrets/onyx.enc.yaml
   - secrets/school.enc.yaml
   - secrets/home-assistant.enc.yaml
+  - secrets/home-assistant-admin.enc.yaml
   - backup/backup.yaml
 configMapGenerator:
   - name: quota-runway
