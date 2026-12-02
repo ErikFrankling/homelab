@@ -77,6 +77,10 @@ The Docker-to-k3s migration completed on 2026-07-24:
   SQLite data is kept, unmounted, on `executor-data` and cannot be read by v2.
   It leaks memory (upstream #2216), so the `executor-recycler` CronJob restarts
   it at 2400Mi; a restart every few days is expected, a liveness kill is not.
+  `builds/` and `repositories/` on that PVC are every app's built code, not a
+  cache: a disk cleanup deleted them on 2026-11-18 and every app failed with
+  `AppEvaluationFailed` until they were redeployed on 2026-12-02 (dotfiles
+  `modules/home-manager/executor-apps/README.md`). Never free disk inside a PVC.
   App code may reach the LAN (`EXECUTOR_APPS_ALLOW_PRIVATE_FETCH=true`).
 - The company brain (`apps/brain.yaml`, https://brain.erikfrankling.duckdns.org,
   `lan-and-cluster`) is reached by agents through the Executor app `brain`. Its
