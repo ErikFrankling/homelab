@@ -50,7 +50,8 @@ Both PVCs are excluded from pruning.
 
 1. At the wake time, the speakers play the alarm and the lights flash.
 2. The phone speaks a sum over its alarm stream, and the alarm rings until
-   the sum is answered or the NFC tag is scanned.
+   the sum is answered. Only the `wake_abort` script stops it otherwise
+   (Erik chose no NFC tag).
 3. Then a new sum comes every 10 minutes for an hour. One left unanswered
    for 3 minutes restarts the alarm and the hour.
 
@@ -66,7 +67,6 @@ notify-gateway (source `wake-alarm`, token in `home-assistant-secrets`).
 - `group.wake_lights`: the light entities
 - `input_text.wake_phone_notify`: the phone's notify service, set in the UI,
   e.g. `mobile_app_pixel_9`
-- `input_text.wake_nfc_tag`: the NFC tag's id
 
 **End-to-end test:** `ops/home-assistant/run-scenario.sh BASE TOKEN` sets the
 alarm one minute ahead and checks the whole flow. It covers ringing, a wrong

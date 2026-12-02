@@ -92,7 +92,6 @@ views:
               - entity: input_number.wake_answer_minutes
               - entity: input_number.wake_volume
               - entity: input_text.wake_phone_notify
-              - entity: input_text.wake_nfc_tag
           - type: entities
             title: Devices
             show_header_toggle: false

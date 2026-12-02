@@ -3,9 +3,9 @@
 # At the wake time: the speakers play config/home-assistant/alarm.mp3 at full
 # volume, the lights flash, and the phone (Home Assistant app) speaks a sum
 # over its alarm stream. It stops ringing only when the sum is answered (on
-# the Wake-up dashboard or in the phone notification) or the NFC tag is
-# scanned. Then every 10 minutes for an hour a new sum arrives; one not
-# answered within 3 minutes starts the alarm, and the hour, again.
+# the Wake-up dashboard or in the phone notification). Then every 10 minutes
+# for an hour a new sum arrives; one not answered within 3 minutes starts
+# the alarm, and the hour, again.
 #
 # Hardware lives in three places, filled in when it is set up:
 #   group.wake_speakers  media players (Sonos/Cast)
@@ -70,10 +70,6 @@ input_text:
     name: Phone notify service
     max: 100
     icon: mdi:cellphone
-  wake_nfc_tag:
-    name: NFC tag id
-    max: 100
-    icon: mdi:nfc
 
 input_number:
   wake_checkin_minutes:
@@ -437,24 +433,6 @@ automation:
           entity_id: input_text.wake_answer
         data:
           value: "{{ trigger.event.data.reply_text | default('') | trim }}"
-
-  - id: wake_alarm_nfc
-    alias: Wake - NFC tag stops the ringing
-    mode: single
-    triggers:
-      - trigger: event
-        event_type: tag_scanned
-    conditions:
-      - "{{ states('input_text.wake_nfc_tag') not in ['', 'unknown'] and trigger.event.data.tag_id == states('input_text.wake_nfc_tag') }}"
-      - condition: state
-        entity_id: input_select.wake_phase
-        state: [ringing, checkin]
-    actions:
-      - action: input_text.set_value
-        target:
-          entity_id: input_text.wake_answer
-        data:
-          value: "{{ states('input_text.wake_expected') }}"
 
   - id: wake_alarm_answer
     alias: Wake - check an answer
