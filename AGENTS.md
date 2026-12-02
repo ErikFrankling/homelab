@@ -94,9 +94,14 @@ The Docker-to-k3s migration completed on 2026-07-24:
   is Gemma on the PC's llama-swap, and the PC pushes the data hourly
   (`search-sync`). See `docs/search.md`.
 - Home Assistant (`apps/home-assistant.yaml`, https://ha.erikfrankling.duckdns.org,
-  lan-only) runs the wake-up alarm and, later, the smart home; Matter server in
-  the same pod. Host network. No login on the LAN (trusted_networks); its HTTP
-  settings live in HA storage, not YAML. See `docs/home-assistant.md`.
+  lan-only) drives the smart home devices; Matter server in the same pod. Host
+  network. No login on the LAN (trusted_networks); its HTTP settings live in HA
+  storage, not YAML. See `docs/home-assistant.md`.
+- Wake-up alarm (`apps/wake.yaml`, https://wake.erikfrankling.duckdns.org,
+  lan-only): the alarm's page and rules, `config/wake/` (Node, no build),
+  driving speakers, lights and phone through Home Assistant's API. By design
+  nothing on the page or API ends a real run; test with `ops/wake/test.mjs`.
+  See `docs/wake.md`.
 - School (`apps/school.yaml`, https://school.erikfrankling.duckdns.org,
   lan-only) is the KTH deadline calendar. Code is `config/school/` (Node, no
   build); done toggles are in `/data/state.json` on PVC `school-data`. The PC

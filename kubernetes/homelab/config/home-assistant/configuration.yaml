@@ -1,6 +1,8 @@
 # Home Assistant (apps/home-assistant.yaml, https://ha.erikfrankling.duckdns.org).
 # Mounted read-only from the home-assistant-config ConfigMap; everything HA
 # writes itself (.storage, the database, UI-made automations) is on the PVC.
+# The wake-up alarm is its own service (apps/wake.yaml) and only calls
+# Home Assistant's API to drive the speakers, lights and phone.
 default_config:
 
 homeassistant:
@@ -27,7 +29,6 @@ homeassistant:
         - 127.0.0.1
       allow_bypass_login: true
     - type: homeassistant
-  packages: !include_dir_named packages
 
 # HTTP settings (X-Forwarded-For from Traefik, trusted proxies 10.42.0.0/16,
 # 10.43.0.0/16, 192.168.50.100) live in HA storage since 2026.11 (.storage/http),
@@ -45,12 +46,3 @@ logger:
 automation: !include automations.yaml
 script: !include scripts.yaml
 scene: !include scenes.yaml
-
-lovelace:
-  dashboards:
-    dashboard-wake:
-      mode: yaml
-      filename: dashboards/wake.yaml
-      title: Wake-up
-      icon: mdi:alarm-light
-      show_in_sidebar: true

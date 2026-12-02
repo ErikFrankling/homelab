@@ -148,6 +148,14 @@ spec:
       services:
         - name: home-assistant
           port: 8123
+    # Wake-up alarm (apps/wake.yaml): no login, so LAN and tailnet only.
+    - kind: Rule
+      match: Host(`wake.erikfrankling.duckdns.org`)
+      middlewares:
+        - name: lan-only
+      services:
+        - name: wake
+          port: 80
     # School calendar (apps/school.yaml): KTH deadlines and done toggles.
     # Personal, so LAN and tailnet only; the PC pushes data from the LAN.
     - kind: Rule

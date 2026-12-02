@@ -1,0 +1,185 @@
+// End-to-end test of the wake-up alarm (kubernetes/homelab/config/wake)
+// against a fake Home Assistant, with a run "minute" of 1.5 seconds.
+//   node ops/wake/test.mjs
+// Exit 0 when every check passes. Leaves nothing behind.
+import { createServer } from "node:http";
+import { spawn } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const SERVER = new URL("../../kubernetes/homelab/config/wake/server.mjs", import.meta.url).pathname;
+const SONG = "https://open.spotify.com/track/0nrRP2bk19rLc0orkWPQk2";
+const BEEP = "http://beep.test/alarm.mp3";
+const dir = mkdtempSync(join(tmpdir(), "wake-test-"));
+const DATA = join(dir, "state.json");
+
+// --- Fake Home Assistant ---
+const ha = {
+  spotifyWorks: true,
+  calls: [],
+  states: {
+    "media_player.bedroom": { entity_id: "media_player.bedroom", state: "idle", attributes: { friendly_name: "Bedroom", volume_level: 0.1, is_volume_muted: false } },
+    "light.bedroom": { entity_id: "light.bedroom", state: "off", attributes: { friendly_name: "Bedroom light" } },
+  },
+};
+const haServer = createServer(async (req, res) => {
+  let raw = "";
+  for await (const c of req) raw += c;
+  const json = (b) => (res.writeHead(200, { "Content-Type": "application/json" }), res.end(JSON.stringify(b)));
+  if (req.headers.authorization !== "Bearer test-token") return res.writeHead(401).end("{}");
+  if (req.url === "/api/states") return json(Object.values(ha.states));
+  if (req.url === "/api/services") return json([{ domain: "notify", services: { mobile_app_pixel: {}, notify: {} } }, { domain: "light", services: {} }]);
+  if (req.url.startsWith("/api/states/")) return json(ha.states[req.url.slice(12)] ?? {});
+  const [, , , domain, service] = req.url.split("/");
+  const data = JSON.parse(raw || "{}");
+  ha.calls.push({ domain, service, data, at: Date.now() });
+  const mp = ha.states["media_player.bedroom"];
+  if (domain === "media_player") {
+    if (service === "volume_set") mp.attributes.volume_level = data.volume_level;
+    if (service === "volume_mute") mp.attributes.is_volume_muted = data.is_volume_muted;
+    if (service === "media_stop") mp.state = "idle";
+    if (service === "play_media") {
+      mp.attributes.media_content_id = data.media_content_id;
+      mp.state = data.media_content_id === SONG && !ha.spotifyWorks ? "idle" : "playing";
+    }
+  }
+  json([]);
+});
+await new Promise((r) => haServer.listen(0, "127.0.0.1", r));
+const HA_URL = `http://127.0.0.1:${haServer.address().port}`;
+
+// --- The wake server ---
+const PORT = 18000 + Math.floor(Math.random() * 1000);
+const BASE = `http://127.0.0.1:${PORT}`;
+let proc;
+async function startServer() {
+  proc = spawn(process.execPath, [SERVER], {
+    env: { ...process.env, PORT: String(PORT), DATA_FILE: DATA, HA_URL, HA_TOKEN: "test-token", BEEP_URL: BEEP, MINUTE_MS: "1500", TICK_MS: "200", SONG_START_MS: "1000", NOTIFY_AUTHORIZATION: "", TZ: "Europe/Stockholm" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  proc.stdout.on("data", (d) => process.env.VERBOSE && process.stdout.write(`  [server] ${d}`));
+  proc.stderr.on("data", (d) => process.stdout.write(`  [server!] ${d}`));
+  await until(async () => (await fetch(`${BASE}/healthz`).catch(() => null))?.ok, "server up");
+}
+async function stopServer() {
+  proc.kill();
+  await new Promise((r) => proc.once("exit", r));
+}
+
+// --- Helpers ---
+let failures = 0;
+const check = (ok, what) => {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
+  if (!ok) failures++;
+};
+async function until(fn, what, ms = 8000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (await fn()) return true;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  check(false, `timed out waiting for: ${what}`);
+  return false;
+}
+const state = async () => (await fetch(`${BASE}/api/state`)).json();
+const post = async (path, body) => {
+  const res = await fetch(BASE + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
+  return { status: res.status, body: await res.json() };
+};
+const expected = () => {
+  const q = JSON.parse(readFileSync(DATA, "utf8")).run.question;
+  return q.a * q.b + q.c;
+};
+const called = (domain, service, pred = () => true, since = 0) => ha.calls.some((c) => c.at >= since && c.domain === domain && c.service === service && pred(c.data));
+const phase = async () => (await state()).run?.phase ?? "idle";
+
+try {
+  await startServer();
+  let s = await state();
+  check(s.readiness.problems.includes("no speaker chosen"), "readiness: no speaker chosen before setup");
+  check(s.phone === "mobile_app_pixel", "the phone's notify service is found by itself");
+
+  // A real alarm, set to go off now.
+  const now = new Date();
+  const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  let r = await post("/api/settings", { speakers: ["media_player.bedroom"], lights: ["light.bedroom"], checkinMinutes: 2, checkins: 2, answerMinutes: 2, volume: 100, time: hhmm, enabled: true, song: SONG });
+  check(r.status === 200, "settings saved");
+  check(r.body.run?.phase === "ringing", "the alarm rings at the wake time");
+  await until(() => called("media_player", "play_media", (d) => d.media_content_id === SONG), "the song plays on the speaker");
+  check(called("media_player", "volume_set", (d) => d.volume_level === 1), "at full volume");
+  check(called("media_player", "repeat_set", (d) => d.repeat === "one"), "on repeat");
+  await until(() => called("notify", "mobile_app_pixel", (d) => d.data?.media_stream === "alarm_stream_max"), "the phone speaks the sum at max alarm volume");
+  check(called("notify", "mobile_app_pixel", (d) => d.data?.channel === "alarm_stream" && /What is \d+ × \d+ \+ \d+/.test(d.message)), "the phone shows the sum on the alarm channel");
+  await until(() => called("light", "turn_on", (d) => d.rgb_color?.[0] === 255) && called("light", "turn_on", (d) => d.color_temp_kelvin === 6000), "the lights flash red and white");
+
+  // No way out.
+  check((await post("/api/settings", { enabled: false })).status === 409, "can't switch the alarm off while it rings");
+  check((await post("/api/test/stop")).status === 409, "can't stop a real alarm as if it were a test");
+  check((await post("/api/test")).status === 409, "can't start a test over it");
+  check(!("stop" in (await state())), "the API has no stop for a real run");
+
+  // Turning the speaker down, muting or pausing it doesn't help.
+  let t = Date.now();
+  ha.states["media_player.bedroom"].attributes.volume_level = 0.15;
+  ha.states["media_player.bedroom"].attributes.is_volume_muted = true;
+  await until(() => called("media_player", "volume_set", (d) => d.volume_level === 1, t) && called("media_player", "volume_mute", (d) => d.is_volume_muted === false, t), "volume turned back up and unmuted");
+  t = Date.now();
+  ha.states["media_player.bedroom"].state = "paused";
+  await until(() => called("media_player", "play_media", (d) => d.media_content_id === SONG, t), "paused song starts again", 4000);
+
+  // Wrong answer: still ringing, with a new sum.
+  r = await post("/api/answer", { answer: String(expected() + 1) });
+  check(r.body.result === "wrong" && r.body.state.run.phase === "ringing", "a wrong answer keeps it ringing");
+
+  // Right answer: quiet, awake.
+  t = Date.now();
+  r = await post("/api/answer", { answer: String(expected()) });
+  check(r.body.result === "correct" && r.body.state.run.phase === "awake", "the right answer: awake");
+  await until(() => called("media_player", "media_stop", () => true, t), "the speaker stops");
+  check(called("light", "turn_on", (d) => d.color_temp_kelvin === 5000, t) || (await until(() => called("light", "turn_on", (d) => d.color_temp_kelvin === 5000, t), "lights steady")), "the lights go steady white");
+  check(called("notify", "mobile_app_pixel", (d) => d.message === "clear_notification", t), "the phone notification is cleared");
+  check((await post("/api/settings", { enabled: false })).status === 409, "can't switch off while awake between check-ins");
+
+  // A restart doesn't end it.
+  await stopServer();
+  await startServer();
+  check((await phase()) === "awake", "after a restart the run carries on");
+
+  // Check-in due, then missed: rings again and the count starts over.
+  t = Date.now();
+  await until(async () => (await phase()) === "checkin", "check-in comes due");
+  await until(() => called("media_player", "volume_set", (d) => Math.abs(d.volume_level - 0.7) < 0.01, t), "check-in rings at 70%");
+  await until(async () => (await phase()) === "ringing", "a missed check-in rings the full alarm again", 6000);
+  check((await state()).run.done === 0, "and the count starts over");
+
+  // Answer it, then every check-in: done.
+  await post("/api/answer", { answer: String(expected()) });
+  for (let i = 1; i <= 2; i++) {
+    await until(async () => (await phase()) === "checkin", `check-in ${i} comes due`);
+    r = await post("/api/answer", { answer: String(expected()) });
+    check(r.body.result === "correct", `check-in ${i} answered`);
+  }
+  s = await state();
+  check(s.run === null && s.history.some((h) => /Good morning/.test(h.text)), "all check-ins answered: the alarm is over");
+  check(s.readiness.ready, "readiness: ready with speaker, light and phone");
+  check(s.next?.text.startsWith("tomorrow"), `next alarm tomorrow (${s.next?.text})`);
+
+  // Test run where Spotify won't start: beep instead, low volume, stoppable.
+  ha.spotifyWorks = false;
+  t = Date.now();
+  r = await post("/api/test");
+  check(r.status === 200 && r.body.run?.test, "a test run starts");
+  await until(() => called("media_player", "play_media", (d) => d.media_content_id === BEEP, t), "the song fails: the beep alarm plays instead", 6000);
+  check(!called("media_player", "volume_set", (d) => d.volume_level > 0.3, t), "a test never goes above 30%");
+  r = await post("/api/test/stop");
+  check(r.status === 200 && r.body.run === null, "a test can be stopped");
+} catch (e) {
+  check(false, e.stack);
+} finally {
+  if (proc && proc.exitCode === null) await stopServer();
+  haServer.close();
+  rmSync(dir, { recursive: true, force: true });
+}
+console.log(failures ? `\n${failures} check(s) failed` : "\nall checks passed");
+process.exit(failures ? 1 : 0);

@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111318">
+<title>Wake-up</title>
+<style>
+  :root { color-scheme: dark; --bg: #111318; --card: #1b1e26; --line: #2b2f3a; --text: #eceef3; --dim: #9aa0ad; --accent: #ffb020; --red: #ff4d4d; --green: #3ecf8e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 560px; margin: 0 auto; padding: 18px 14px 60px; }
+  h1 { font-size: 20px; margin: 4px 0 14px; display: flex; justify-content: space-between; align-items: baseline; }
+  h1 small { font-size: 14px; color: var(--dim); font-weight: 400; }
+  h2 { font-size: 15px; color: var(--dim); font-weight: 600; margin: 0 0 10px; text-transform: uppercase; letter-spacing: .04em; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  .big { font-size: 40px; font-weight: 700; letter-spacing: -.01em; }
+  .dim { color: var(--dim); }
+  .ring { border-color: var(--red); box-shadow: 0 0 0 2px var(--red) inset; animation: pulse 1s infinite alternate; }
+  .checkin { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+  @keyframes pulse { to { background: #3a1517; } }
+  .q { font-size: 44px; font-weight: 800; text-align: center; margin: 8px 0 14px; font-variant-numeric: tabular-nums; }
+  form.answer { display: flex; gap: 8px; }
+  input, select, button { font: inherit; color: var(--text); background: #0d0f14; border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  form.answer input { flex: 1; font-size: 28px; text-align: center; min-width: 0; }
+  button { background: var(--accent); color: #1a1300; border: 0; font-weight: 700; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .row:first-of-type { border-top: 0; }
+  .row input[type=number], .row input[type=time] { width: 120px; text-align: right; }
+  .row input[type=url] { width: 100%; }
+  .stack { flex-direction: column; align-items: stretch; }
+  .msg { padding: 10px 12px; border-radius: 10px; margin: 10px 0 0; background: #2a2210; color: var(--accent); }
+  .msg.bad { background: #2b1416; color: var(--red); }
+  .msg.good { background: #10261d; color: var(--green); }
+  ul { margin: 6px 0 0; padding-left: 20px; }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 13px; font-weight: 600; }
+  .ok { background: #10261d; color: var(--green); }
+  .no { background: #2b1416; color: var(--red); }
+  .hist div { display: flex; gap: 10px; padding: 3px 0; font-size: 14px; }
+  .hist span:first-child { color: var(--dim); font-variant-numeric: tabular-nums; }
+  label.check { display: flex; gap: 10px; align-items: center; padding: 4px 0; }
+  .buttons { display: flex; gap: 8px; margin-top: 12px; }
+  .buttons button { flex: 1; }
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<!--DATA-->
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+let data = window.__DATA__;
+let message = null;
+let editing = false;
+
+const left = (iso) => {
+  if (!iso) return "";
+  const s = Math.max(0, Math.round((new Date(iso) - Date.now()) / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
+async function api(path, body) {
+  const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error || res.statusText);
+  return json;
+}
+
+function runCard(d) {
+  const r = d.run;
+  if (!r) return "";
+  const asking = r.question != null;
+  const title = r.phase === "ringing" ? "Wake up!" : r.phase === "checkin" ? "Check-in: are you up?" : "You're up. Stay up.";
+  let sub = `Check-ins answered: ${r.done} of ${r.checkins}`;
+  if (r.phase === "awake") sub += ` · next in <b data-left="${r.nextCheckinAt}">${left(r.nextCheckinAt)}</b>`;
+  if (r.phase === "checkin") sub += ` · answer within <b data-left="${r.deadlineAt}">${left(r.deadlineAt)}</b> or it rings again`;
+  return `<section class="${r.phase === "ringing" ? "ring" : r.phase === "checkin" ? "checkin" : ""}">
+    <h2>${r.test ? "Test run" : "Alarm"}</h2>
+    <div class="big">${title}</div>
+    <div class="dim">${sub}</div>
+    ${asking ? `<div class="q">${esc(r.question)} = ?</div>
+      <form class="answer" id="answer"><input id="ans" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autofocus placeholder="answer"><button>Answer</button></form>` : ""}
+    ${message ? `<div class="msg ${message.kind}">${esc(message.text)}</div>` : ""}
+    ${r.test ? `<div class="buttons"><button class="ghost" id="stoptest">Stop test</button></div>` : `<div class="dim" style="margin-top:10px;font-size:14px">There is no off button. Answer every check-in to finish.</div>`}
+  </section>`;
+}
+
+function settingsCard(d) {
+  const s = d.settings;
+  const lock = d.locked;
+  const box = (kind, list, chosen) =>
+    list.length
+      ? list.map((e) => `<label class="check"><input type="checkbox" name="${kind}" value="${esc(e.id)}" ${chosen.includes(e.id) ? "checked" : ""}> ${esc(e.name)} <span class="dim">(${esc(e.state)})</span></label>`).join("")
+      : `<div class="dim">None in Home Assistant yet.</div>`;
+  return `<section>
+    <h2>Settings</h2>
+    ${lock ? `<div class="msg">${esc(lock[0].toUpperCase() + lock.slice(1))}.</div>` : ""}
+    <form id="settings"><fieldset ${lock ? "disabled" : ""}>
+      <div class="row"><span>Alarm on</span><input type="checkbox" name="enabled" ${s.enabled ? "checked" : ""}></div>
+      <div class="row"><span>Wake-up time</span><input type="time" name="time" value="${s.time}" required></div>
+      <div class="row"><span>Minutes between check-ins</span><input type="number" name="checkinMinutes" min="1" max="60" value="${s.checkinMinutes}"></div>
+      <div class="row"><span>Number of check-ins</span><input type="number" name="checkins" min="1" max="12" value="${s.checkins}"></div>
+      <div class="row"><span>Minutes to answer a check-in</span><input type="number" name="answerMinutes" min="1" max="15" value="${s.answerMinutes}"></div>
+      <div class="row"><span>Volume %</span><input type="number" name="volume" min="10" max="100" value="${s.volume}"></div>
+      <div class="row stack"><span>Song (Spotify link; empty = beep alarm)</span><input type="url" name="song" value="${esc(s.song)}" placeholder="https://open.spotify.com/track/..."></div>
+      <div class="row stack"><span>Speakers</span>${box("speakers", d.devices.speakers, s.speakers)}</div>
+      <div class="row stack"><span>Lights</span>${box("lights", d.devices.lights, s.lights)}</div>
+      <div class="buttons"><button>Save</button></div>
+    </fieldset></form>
+  </section>`;
+}
+
+function render() {
+  const d = data;
+  const r = d.readiness;
+  const active = document.activeElement?.id;
+  $("#app").innerHTML = `
+    <h1>Wake-up <small>${d.next ? `next alarm ${esc(d.next.text)}` : "alarm off"}</small></h1>
+    ${runCard(d)}
+    ${!d.run && message ? `<section><div class="msg ${message.kind}" style="margin:0">${esc(message.text)}</div></section>` : ""}
+    <section>
+      <h2>Ready for the morning? <span class="pill ${r.ready ? "ok" : "no"}">${r.ready ? "ready" : "not ready"}</span></h2>
+      ${r.ready ? `<div class="dim">Speakers, lights and phone are all reachable.</div>` : `<ul>${r.problems.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>`}
+      <div class="dim" style="margin-top:8px;font-size:14px">Phone: ${esc(d.phone || "not connected")}</div>
+      <div class="buttons"><button class="ghost" id="test" ${d.locked ? "disabled" : ""}>Test whole alarm</button></div>
+      <div class="dim" style="font-size:14px;margin-top:6px">A test rings at 30% volume with 1-minute check-ins, 2 of them, and can be stopped.</div>
+    </section>
+    ${settingsCard(d)}
+    <section class="hist"><h2>History</h2>${d.history.map((h) => `<div><span>${esc(h.time)}</span><span>${esc(h.text)}</span></div>`).join("") || `<div class="dim">Nothing yet.</div>`}</section>`;
+  if (active === "ans") $("#ans")?.focus();
+  $("#answer")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const out = await api("/api/answer", { answer: $("#ans").value });
+      message = out.result === "correct" ? { kind: "good", text: out.state.run ? "Correct." : "Correct. All done, good morning!" } : { kind: "bad", text: "Wrong. Here is a new one." };
+      data = out.state;
+    } catch (err) { message = { kind: "bad", text: err.message }; }
+    render();
+  });
+  $("#stoptest")?.addEventListener("click", () => act("/api/test/stop", null, "Test stopped."));
+  $("#test")?.addEventListener("click", () => act("/api/test", null, "Test started."));
+  const form = $("#settings");
+  form?.addEventListener("focusin", () => (editing = true));
+  form?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const f = new FormData(form);
+    editing = false;
+    act("/api/settings", {
+      enabled: form.enabled.checked,
+      time: f.get("time"),
+      checkinMinutes: Number(f.get("checkinMinutes")),
+      checkins: Number(f.get("checkins")),
+      answerMinutes: Number(f.get("answerMinutes")),
+      volume: Number(f.get("volume")),
+      song: f.get("song"),
+      speakers: f.getAll("speakers"),
+      lights: f.getAll("lights"),
+    }, "Saved.");
+  });
+}
+
+async function act(path, body, ok) {
+  try { data = await api(path, body); message = { kind: "good", text: ok }; }
+  catch (err) { message = { kind: "bad", text: err.message }; }
+  render();
+}
+
+async function poll() {
+  try {
+    const next = await (await fetch("/api/state", { cache: "no-store" })).json();
+    const changed = JSON.stringify(next.run) !== JSON.stringify(data.run);
+    data = next;
+    if (changed) message = null;
+    // Don't redraw under the user's fingers while they type an answer or edit settings.
+    if (!editing && document.activeElement?.id !== "ans") render();
+    else if (changed && document.activeElement?.id === "ans") render();
+  } catch {}
+}
+
+render();
+setInterval(poll, 3000);
+setInterval(() => document.querySelectorAll("[data-left]").forEach((el) => (el.textContent = left(el.dataset.left))), 1000);
+</script>
+</body>
+</html>

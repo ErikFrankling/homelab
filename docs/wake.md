@@ -1,0 +1,71 @@
+# Wake-up alarm
+
+https://wake.erikfrankling.duckdns.org (LAN and tailnet only, no login) is an
+alarm built to be hard to sleep through. It is a small Node service
+(`kubernetes/homelab/apps/wake.yaml`, code in `config/wake/`, no dependencies
+and no build). Home Assistant (`docs/home-assistant.md`) only drives the
+devices: the service calls its REST API with a long-lived token
+(`wake-alarm`, secret `wake-secrets`).
+
+## How it behaves
+
+1. At the wake time the speakers play the song (a Spotify link, played
+   through Sonos' Spotify service) on repeat at full volume. The lights
+   flash red and white, and the phone (Home Assistant app) shows a sum on its
+   alarm channel and speaks it at maximum alarm volume.
+2. It rings until the sum is answered on the page; the phone notification
+   opens the page. A wrong answer gives a new sum.
+3. Turning the speaker down, muting it or pausing it does nothing: every 2
+   seconds the service turns it back up and starts it again.
+4. Then a check-in comes every 10 minutes, 6 times: a new sum at 70% volume
+   with 3 minutes to answer. A missed one rings the full alarm again, and
+   the count starts over.
+5. If the song does not start within 20 seconds (Spotify not linked in the
+   Sonos app, no internet), the speaker plays the beep alarm
+   (`config/home-assistant/alarm.mp3`, served by Home Assistant) instead.
+
+**No way out.** The page and the API have no stop for a real run. Settings
+(including switching the alarm off) are locked while a run is on and in the
+hour before the wake time. State is `/data/state.json` on PVC `wake-data`, so a
+restart carries on where it was. If the pod is down at the wake time, it
+starts as soon as it is back, up to 45 minutes late. The only way out besides
+the sums is the cluster itself (scaling the deployment down, editing the
+state file), deliberately out of reach from bed.
+
+**Test** (on the page): the whole flow at 30% volume with 1-minute check-ins,
+2 of them, 1 minute to answer. A test can be stopped.
+
+**Readiness:** the page shows whether the speakers, lights and phone are
+reachable. At 22:30, if the alarm is on and something is missing, Erik gets a
+notification through notify-gateway (source `wake-alarm`).
+
+## Devices
+
+Choose speakers and lights on the page; it lists the `media_player.*` and
+`light.*` entities Home Assistant has. The phone is found by itself: the first
+`notify.mobile_app_*` service.
+
+Spotify share links need Spotify linked in the Sonos app (Premium).
+
+## Testing
+
+`node ops/wake/test.mjs` runs the server against a fake Home Assistant with
+a run minute of 1.5 seconds. It covers ringing, the speaker being turned
+down, muted and paused, the locks, wrong and right answers, a restart in the
+middle, a missed check-in, finishing, and the beep fallback. Exit 0 when it
+all passes.
+
+Against the live service, the Test button (or `POST /api/test`) runs a real
+test; the expected answer is in the state file:
+
+```
+kubectl -n homelab exec deploy/wake -- cat /data/state.json
+```
+
+## API
+
+- `GET /api/state`: everything the page shows
+- `POST /api/answer {"answer": "231"}`
+- `POST /api/settings {...}`: 409 while locked
+- `POST /api/test`, `POST /api/test/stop` (test runs only)
+- `GET /healthz`

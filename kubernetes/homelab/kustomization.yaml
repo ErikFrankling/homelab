@@ -26,6 +26,7 @@ resources:
   - apps/time-v2.yaml
   - apps/school.yaml
   - apps/home-assistant.yaml
+  - apps/wake.yaml
   - apps/executor-login.yaml
   - apps/executor.yaml
   - apps/brain.yaml
@@ -73,7 +74,7 @@ resources:
   - secrets/alerts-discord.enc.yaml
   - secrets/onyx.enc.yaml
   - secrets/school.enc.yaml
-  - secrets/home-assistant.enc.yaml
+  - secrets/wake.enc.yaml
   - secrets/home-assistant-admin.enc.yaml
   - backup/backup.yaml
 configMapGenerator:
@@ -213,11 +214,15 @@ configMapGenerator:
       - config/grafana/dashboards/home.json
       - config/grafana/dashboards/processes.json
   # Home Assistant (apps/home-assistant.yaml): editing it restarts the pod.
+  # The wake-up alarm (apps/wake.yaml): editing it restarts the pod.
+  - name: wake-code
+    files:
+      - config/wake/server.mjs
+      - config/wake/logic.mjs
+      - config/wake/index.html
   - name: home-assistant-config
     files:
       - config/home-assistant/configuration.yaml
-      - config/home-assistant/wake_alarm.yaml
-      - config/home-assistant/wake-dashboard.yaml
       - config/home-assistant/alarm.mp3
 labels:
   - includeSelectors: false

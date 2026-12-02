@@ -1,6 +1,7 @@
 # Home Assistant (https://ha.erikfrankling.duckdns.org, lan-only) with the
-# Matter server beside it. First job: the wake-up alarm
-# (config/home-assistant/wake_alarm.yaml, dashboard "Wake-up").
+# Matter server beside it. It drives the devices for the wake-up alarm
+# (apps/wake.yaml) and serves the alarm's fallback beep to the speakers at
+# http://192.168.50.100:8123/local/wake/alarm.mp3.
 #
 # Host network: Sonos/Cast discovery (mDNS, SSDP), Sonos event callbacks and
 # Matter (IPv6 link-local, mDNS) all need the LAN itself. HA listens on
@@ -86,11 +87,6 @@ spec:
           env:
             - name: TZ
               value: Europe/Stockholm
-            - name: NOTIFY_AUTHORIZATION
-              valueFrom:
-                secretKeyRef:
-                  name: home-assistant-secrets
-                  key: notify-authorization
           ports:
             - containerPort: 8123
               name: http
@@ -123,14 +119,6 @@ spec:
             - name: config
               mountPath: /config/configuration.yaml
               subPath: configuration.yaml
-              readOnly: true
-            - name: config
-              mountPath: /config/packages/wake_alarm.yaml
-              subPath: wake_alarm.yaml
-              readOnly: true
-            - name: config
-              mountPath: /config/dashboards/wake.yaml
-              subPath: wake-dashboard.yaml
               readOnly: true
             - name: config
               mountPath: /config/www/wake/alarm.mp3

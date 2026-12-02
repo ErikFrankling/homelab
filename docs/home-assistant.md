@@ -1,4 +1,4 @@
-# Home Assistant and the wake-up alarm
+# Home Assistant
 
 Home Assistant runs in the cluster (`kubernetes/homelab/apps/home-assistant.yaml`)
 at https://ha.erikfrankling.duckdns.org (LAN and tailnet only). The Matter
@@ -32,47 +32,19 @@ was done with `ops/home-assistant/onboard.py`; the HTTP settings were set with
 ## What is declared in Git
 
 `config/home-assistant/` is mounted file by file from the
-`home-assistant-config` ConfigMap. Editing any of these files restarts the
-pod:
+`home-assistant-config` ConfigMap. Editing either file restarts the pod:
 
 - `configuration.yaml`
-- `wake_alarm.yaml`, the alarm package
-- `wake-dashboard.yaml`, the "Wake-up" dashboard
-- `alarm.mp3`, served at `/local/wake/alarm.mp3`
+- `alarm.mp3`, the wake-up alarm's fallback beep, served at
+  `http://192.168.50.100:8123/local/wake/alarm.mp3` so the speakers can
+  fetch it
 
 Devices, integrations, pairings and anything made in the UI live on PVC
 `home-assistant-data`. The Matter fabric lives on PVC `matter-server-data`.
 Both PVCs are excluded from pruning.
 
-## The wake-up alarm
-
-`wake_alarm.yaml` explains the flow at the top of the file:
-
-1. At the wake time, the speakers play the alarm and the lights flash.
-2. The phone speaks a sum over its alarm stream, and the alarm rings until
-   the sum is answered. Only the `wake_abort` script stops it otherwise
-   (Erik chose no NFC tag).
-3. Then a new sum comes every 10 minutes for an hour. One left unanswered
-   for 3 minutes restarts the alarm and the hour.
-
-The dashboard's Test button runs the same flow with 1-minute check-ins, 2
-check-ins and low volume.
-
-At 22:30 an automation checks `sensor.wake_readiness` and warns Erik through
-notify-gateway (source `wake-alarm`, token in `home-assistant-secrets`).
-
-**Hardware hooks**, in `wake_alarm.yaml`:
-
-- `group.wake_speakers`: the speaker entities
-- `group.wake_lights`: the light entities
-- `input_text.wake_phone_notify`: the phone's notify service, set in the UI,
-  e.g. `mobile_app_pixel_9`
-
-**End-to-end test:** `ops/home-assistant/run-scenario.sh BASE TOKEN` sets the
-alarm one minute ahead and checks the whole flow. It covers ringing, a wrong
-answer, a right answer, a missed check-in that starts over, and finishing.
-It needs about 6 minutes and changes the check-in settings to 1 minute, 2
-check-ins and 1 minute to answer. Set them back afterwards.
+The wake-up alarm is its own service and only calls this API (token
+`wake-alarm` in secret `wake-secrets`): see `docs/wake.md`.
 
 ## Devices
 
@@ -83,5 +55,5 @@ check-ins and 1 minute to answer. Set them back afterwards.
   connects to `ws://127.0.0.1:5580/ws`.
 - **Phone:** install the Home Assistant app and open
   `https://ha.erikfrankling.duckdns.org`. On the LAN or tailnet it signs in
-  without a password. Then set `input_text.wake_phone_notify` to the new
-  `notify.mobile_app_*` name, without the `notify.` prefix.
+  without a password. The wake-up alarm finds the phone's
+  `notify.mobile_app_*` service by itself.
