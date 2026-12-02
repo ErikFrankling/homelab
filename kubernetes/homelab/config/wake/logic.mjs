@@ -69,7 +69,7 @@ function log(state, now, text) {
 }
 
 export function start(state, now, { test = false, rand } = {}) {
-  state.run = { test, phase: "ringing", startedAt: now.toISOString(), question: newQuestion(rand), done: 0, nextCheckinAt: null, deadlineAt: null };
+  state.run = { test, phase: "ringing", startedAt: now.toISOString(), question: newQuestion(rand), done: 0, nextCheckinAt: null, deadlineAt: null, ringSince: now.toISOString() };
   if (!test) state.lastStartDay = dayKey(now);
   log(state, now, test ? "Test started" : "Alarm started");
 }
@@ -96,6 +96,7 @@ export function tick(state, now, { minuteMs = 60e3, rand } = {}) {
   }
   if (run.phase === "checkin" && now >= new Date(run.deadlineAt)) {
     run.phase = "ringing";
+    run.ringSince = now.toISOString();
     run.done = 0;
     run.deadlineAt = null;
     run.question = newQuestion(rand);

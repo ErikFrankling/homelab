@@ -11,8 +11,10 @@ devices: the service calls its REST API with a long-lived token
 
 1. At the wake time the speakers play the song (a Spotify link, played
    through Sonos' Spotify service) on repeat at full volume. The lights
-   flash red and white, and the phone (Home Assistant app) shows a sum on its
-   alarm channel and speaks it at maximum alarm volume.
+   blink on and off (red on colour bulbs, white on the rest), and the phone
+   (Home Assistant app) shows a sum on its alarm channel and speaks it at
+   maximum alarm volume. incident.io On-call pages Erik (alert source "Wake
+   up alarm (Cloudflare)", token in `wake-secrets`), through Do Not Disturb.
 2. It rings until the sum is answered on the page; the phone notification
    opens the page. A wrong answer gives a new sum.
 3. Turning the speaker down, muting it or pausing it does nothing: every 2
@@ -20,7 +22,10 @@ devices: the service calls its REST API with a long-lived token
 4. Then a check-in comes every 10 minutes, 6 times: a new sum at 70% volume
    with 3 minutes to answer. A missed one rings the full alarm again, and
    the count starts over.
-5. If the song does not start within 20 seconds (Spotify not linked in the
+5. incident.io pages again every 5 minutes while it rings, and once at each
+   check-in. Every page of a run is resolved once it is answered (or a test
+   is stopped).
+6. If the song does not start within 20 seconds (Spotify not linked in the
    Sonos app, no internet), the speaker plays the beep alarm
    (`config/home-assistant/alarm.mp3`, served by Home Assistant) instead.
 
@@ -32,12 +37,17 @@ starts as soon as it is back, up to 45 minutes late. The only way out besides
 the sums is the cluster itself (scaling the deployment down, editing the
 state file), deliberately out of reach from bed.
 
-**Test** (on the page): the whole flow at 30% volume with 1-minute check-ins,
-2 of them, 1 minute to answer. A test can be stopped.
+**Test** (on the page): the whole flow, incident.io page included (titled
+"TEST:"), at 30% volume with 1-minute check-ins, 2 of them, 1 minute to
+answer. A test can be stopped.
 
 **Readiness:** the page shows whether the speakers, lights and phone are
 reachable. At 22:30, if the alarm is on and something is missing, Erik gets a
 notification through notify-gateway (source `wake-alarm`).
+
+This replaced the Cloudflare Worker `wake-up-alarm` (`~/projects/wake-up-alarm`
+on the PC), which paged every 5 minutes from 08:30 to 09:25 whatever
+happened; its cron is now empty, so it no longer pages.
 
 ## Devices
 

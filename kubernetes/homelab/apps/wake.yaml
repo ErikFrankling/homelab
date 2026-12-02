@@ -4,8 +4,9 @@
 # Code: config/wake/server.mjs, logic.mjs and index.html (no dependencies, no
 # build); test: ops/wake/test.mjs. Home Assistant (apps/home-assistant.yaml)
 # only drives the devices; this service calls its API with the token in
-# secret wake-secrets. State (settings, a run in progress, history) is
-# /data/state.json on the PVC, so a restart mid-alarm keeps ringing.
+# secret wake-secrets, and pages Erik through incident.io On-call. State
+# (settings, a run in progress, history) is /data/state.json on the PVC, so a
+# restart mid-alarm keeps ringing.
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -67,6 +68,13 @@ spec:
                 secretKeyRef:
                   name: wake-secrets
                   key: notify-authorization
+            - name: INCIDENT_IO_URL
+              value: https://api.incident.io/v2/alert_events/http/01M85Q7KGTTYNVVF4G9H75YSXQ
+            - name: INCIDENT_IO_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: wake-secrets
+                  key: incident-io-token
           ports:
             - containerPort: 8080
               name: http

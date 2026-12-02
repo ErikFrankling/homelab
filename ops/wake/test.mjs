@@ -17,16 +17,24 @@ const DATA = join(dir, "state.json");
 // --- Fake Home Assistant ---
 const ha = {
   spotifyWorks: true,
+  pages: [],
   calls: [],
   states: {
     "media_player.bedroom": { entity_id: "media_player.bedroom", state: "idle", attributes: { friendly_name: "Bedroom", volume_level: 0.1, is_volume_muted: false } },
-    "light.bedroom": { entity_id: "light.bedroom", state: "off", attributes: { friendly_name: "Bedroom light" } },
+    "light.bedroom": { entity_id: "light.bedroom", state: "off", attributes: { friendly_name: "Bedroom light", supported_color_modes: ["color_temp", "xy"] } },
+    "light.ceiling": { entity_id: "light.ceiling", state: "off", attributes: { friendly_name: "Ceiling (white only)", supported_color_modes: ["color_temp"] } },
   },
 };
 const haServer = createServer(async (req, res) => {
   let raw = "";
   for await (const c of req) raw += c;
   const json = (b) => (res.writeHead(200, { "Content-Type": "application/json" }), res.end(JSON.stringify(b)));
+  // Fake incident.io alert source.
+  if (req.url === "/incident") {
+    if (req.headers.authorization !== "Bearer inc-token") return res.writeHead(401).end("{}");
+    ha.pages.push({ ...JSON.parse(raw), at: Date.now() });
+    return json({ status: "success" });
+  }
   if (req.headers.authorization !== "Bearer test-token") return res.writeHead(401).end("{}");
   if (req.url === "/api/states") return json(Object.values(ha.states));
   if (req.url === "/api/services") return json([{ domain: "notify", services: { mobile_app_pixel: {}, notify: {} } }, { domain: "light", services: {} }]);
@@ -55,7 +63,7 @@ const BASE = `http://127.0.0.1:${PORT}`;
 let proc;
 async function startServer() {
   proc = spawn(process.execPath, [SERVER], {
-    env: { ...process.env, PORT: String(PORT), DATA_FILE: DATA, HA_URL, HA_TOKEN: "test-token", BEEP_URL: BEEP, MINUTE_MS: "1500", TICK_MS: "200", SONG_START_MS: "1000", NOTIFY_AUTHORIZATION: "", TZ: "Europe/Stockholm" },
+    env: { ...process.env, PORT: String(PORT), DATA_FILE: DATA, HA_URL, HA_TOKEN: "test-token", BEEP_URL: BEEP, MINUTE_MS: "1500", TICK_MS: "200", SONG_START_MS: "1000", NOTIFY_AUTHORIZATION: "", INCIDENT_IO_URL: `${HA_URL}/incident`, INCIDENT_IO_TOKEN: "inc-token", PAGE_EVERY_MS: "2500", TZ: "Europe/Stockholm" },
     stdio: ["ignore", "pipe", "pipe"],
   });
   proc.stdout.on("data", (d) => process.env.VERBOSE && process.stdout.write(`  [server] ${d}`));
@@ -103,7 +111,7 @@ try {
   // A real alarm, set to go off now.
   const now = new Date();
   const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-  let r = await post("/api/settings", { speakers: ["media_player.bedroom"], lights: ["light.bedroom"], checkinMinutes: 2, checkins: 2, answerMinutes: 2, volume: 100, time: hhmm, enabled: true, song: SONG });
+  let r = await post("/api/settings", { speakers: ["media_player.bedroom"], lights: ["light.bedroom", "light.ceiling"], checkinMinutes: 2, checkins: 2, answerMinutes: 2, volume: 100, time: hhmm, enabled: true, song: SONG });
   check(r.status === 200, "settings saved");
   check(r.body.run?.phase === "ringing", "the alarm rings at the wake time");
   await until(() => called("media_player", "play_media", (d) => d.media_content_id === SONG), "the song plays on the speaker");
@@ -111,7 +119,11 @@ try {
   check(called("media_player", "repeat_set", (d) => d.repeat === "one"), "on repeat");
   await until(() => called("notify", "mobile_app_pixel", (d) => d.data?.media_stream === "alarm_stream_max"), "the phone speaks the sum at max alarm volume");
   check(called("notify", "mobile_app_pixel", (d) => d.data?.channel === "alarm_stream" && /What is \d+ × \d+ \+ \d+/.test(d.message)), "the phone shows the sum on the alarm channel");
-  await until(() => called("light", "turn_on", (d) => d.rgb_color?.[0] === 255) && called("light", "turn_on", (d) => d.color_temp_kelvin === 6000), "the lights flash red and white");
+  await until(() => called("light", "turn_on", (d) => d.rgb_color?.[0] === 255 && d.entity_id.join() === "light.bedroom") && called("light", "turn_off"), "the colour light blinks red");
+  check(called("light", "turn_on", (d) => d.color_temp_kelvin === 6500 && d.entity_id.join() === "light.ceiling"), "the white-only light blinks cold white");
+  await until(() => ha.pages.some((p) => p.status === "firing" && p.title === "WAKE UP ERIK"), "incident.io pages Erik");
+  await until(() => ha.pages.filter((p) => p.status === "firing").length >= 2, "and pages again while it keeps ringing", 5000);
+  check(new Set(ha.pages.map((p) => p.deduplication_key)).size === ha.pages.length, "each page has its own key");
 
   // No way out.
   check((await post("/api/settings", { enabled: false })).status === 409, "can't switch the alarm off while it rings");
@@ -139,6 +151,7 @@ try {
   await until(() => called("media_player", "media_stop", () => true, t), "the speaker stops");
   check(called("light", "turn_on", (d) => d.color_temp_kelvin === 5000, t) || (await until(() => called("light", "turn_on", (d) => d.color_temp_kelvin === 5000, t), "lights steady")), "the lights go steady white");
   check(called("notify", "mobile_app_pixel", (d) => d.message === "clear_notification", t), "the phone notification is cleared");
+  await until(() => { const fired = ha.pages.filter((p) => p.status === "firing").map((p) => p.deduplication_key); const resolved = new Set(ha.pages.filter((p) => p.status === "resolved").map((p) => p.deduplication_key)); return fired.length > 0 && fired.every((k) => resolved.has(k)); }, "every incident.io page is resolved");
   check((await post("/api/settings", { enabled: false })).status === 409, "can't switch off while awake between check-ins");
 
   // A restart doesn't end it.
@@ -150,6 +163,7 @@ try {
   t = Date.now();
   await until(async () => (await phase()) === "checkin", "check-in comes due");
   await until(() => called("media_player", "volume_set", (d) => Math.abs(d.volume_level - 0.7) < 0.01, t), "check-in rings at 70%");
+  await until(() => ha.pages.some((p) => p.status === "firing" && /check-in/.test(p.title) && p.at >= t), "a check-in pages Erik once");
   await until(async () => (await phase()) === "ringing", "a missed check-in rings the full alarm again", 6000);
   check((await state()).run.done === 0, "and the count starts over");
 
@@ -174,6 +188,8 @@ try {
   check(!called("media_player", "volume_set", (d) => d.volume_level > 0.3, t), "a test never goes above 30%");
   r = await post("/api/test/stop");
   check(r.status === 200 && r.body.run === null, "a test can be stopped");
+  check(ha.pages.some((p) => p.status === "firing" && p.title.startsWith("TEST: ") && p.at >= t), "a test page says TEST");
+  await until(() => ha.pages.filter((p) => p.status === "resolved" && p.title.startsWith("TEST: ")).length > 0, "the test page is resolved when the test stops");
 } catch (e) {
   check(false, e.stack);
 } finally {

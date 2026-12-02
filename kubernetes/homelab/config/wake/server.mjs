@@ -23,6 +23,11 @@ const MINUTE_MS = Number(process.env.MINUTE_MS || 60e3);
 const TICK_MS = Number(process.env.TICK_MS || 2000);
 const SONG_START_MS = Number(process.env.SONG_START_MS || 20e3);
 const READINESS_AT = process.env.READINESS_AT || "22:30";
+// incident.io On-call (alert source "Wake up alarm (Cloudflare)"): pages
+// Erik's phone like an incident, through Do Not Disturb.
+const INCIDENT_URL = process.env.INCIDENT_IO_URL || "";
+const INCIDENT_TOKEN = process.env.INCIDENT_IO_TOKEN || "";
+const PAGE_EVERY_MS = Number(process.env.PAGE_EVERY_MS || 5 * 60e3);
 const PAGE = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 
 let state = { settings: { ...L.DEFAULT_SETTINGS }, run: null, history: [] };
@@ -98,6 +103,7 @@ function readiness() {
     if (known.ok && (!st || st.state === "unavailable")) problems.push(`${st?.attributes?.friendly_name ?? id} is offline`);
   }
   if (known.ok && !known.phone) problems.push("the Home Assistant phone app is not connected");
+  if (!INCIDENT_URL || !INCIDENT_TOKEN) problems.push("incident.io paging is not configured");
   return { ready: problems.length === 0, problems };
 }
 
@@ -145,15 +151,64 @@ async function keepPlaying(id, volume, now) {
   await startPlaying(id, volume, now);
 }
 
+// Blink on and off at full brightness: red on colour bulbs, cold white on
+// white-only ones (red is not something they can show).
+const COLOUR_MODES = ["hs", "rgb", "rgbw", "rgbww", "xy"];
 async function flashLights(now) {
-  if (!state.settings.lights.length || now - flash.at < 1500) return;
-  flash = { at: now, red: !flash.red };
-  await call("light", "turn_on", {
-    entity_id: state.settings.lights,
-    brightness_pct: 100,
-    ...(flash.red ? { rgb_color: [255, 0, 0] } : { color_temp_kelvin: 6000 }),
-    transition: 0,
-  });
+  const lights = state.settings.lights;
+  if (!lights.length || now - flash.at < 1500) return;
+  flash = { at: now, on: !flash.on };
+  if (!flash.on) return void (await call("light", "turn_off", { entity_id: lights, transition: 0 }));
+  const colour = lights.filter((id) => (known.states.get(id)?.attributes?.supported_color_modes ?? []).some((m) => COLOUR_MODES.includes(m)));
+  const white = lights.filter((id) => !colour.includes(id));
+  await Promise.all([
+    colour.length && call("light", "turn_on", { entity_id: colour, brightness_pct: 100, rgb_color: [255, 0, 0], transition: 0 }),
+    white.length && call("light", "turn_on", { entity_id: white, brightness_pct: 100, color_temp_kelvin: 6500, transition: 0 }),
+  ]);
+}
+
+// incident.io: a page when the alarm starts ringing, again every 5 minutes
+// while it rings, and one per check-in. Each page has its own key (one key
+// only pages once); all of a run's pages are resolved once it is answered.
+async function incident(status, key, title) {
+  if (!INCIDENT_URL || !INCIDENT_TOKEN) return false;
+  try {
+    const res = await fetch(INCIDENT_URL, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${INCIDENT_TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ title, description: `Answer the sum at ${SITE} to stop it.`, deduplication_key: key, status, source_url: SITE }),
+      signal: AbortSignal.timeout(10e3),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
+    return true;
+  } catch (e) {
+    console.error(`incident.io ${status} ${key}: ${e.message}`);
+    return false;
+  }
+}
+
+async function pageErik(now) {
+  const run = state.run;
+  const pages = (state.pages ??= { open: [], spell: null, lastAt: 0 });
+  const spell = run.phase === "ringing" ? `ring ${run.ringSince}` : `checkin ${run.deadlineAt}`;
+  if (pages.spell === spell && (run.phase !== "ringing" || now - pages.lastAt < PAGE_EVERY_MS)) return;
+  if (now - (pages.failedAt ?? 0) < 30e3) return; // incident.io down: retry every 30 s
+  const key = `wake-${new Date(now).toISOString()}`;
+  const title = `${run.test ? "TEST: " : ""}${run.phase === "ringing" ? "WAKE UP ERIK" : "Wake-up check-in: are you up?"}`;
+  if (await incident("firing", key, title)) {
+    Object.assign(pages, { spell, lastAt: now, failedAt: 0 });
+    pages.open.push({ key, title });
+  } else pages.failedAt = now;
+  save();
+}
+
+async function resolvePages() {
+  const open = state.pages?.open ?? [];
+  if (!open.length) return;
+  const left = [];
+  for (const p of open) if (!(await incident("resolved", p.key, p.title))) left.push(p);
+  state.pages.open = left;
+  save();
 }
 
 async function ringPhone(now, soft) {
@@ -195,6 +250,7 @@ async function devices(now) {
   lastPhase = phase;
   if (!asking) {
     if (wasAsking) await quiet();
+    if (state.pages?.open?.length) await resolvePages(); // also after a restart
     return;
   }
   const soft = phase === "checkin";
@@ -204,6 +260,7 @@ async function devices(now) {
     ...state.settings.speakers.map((id) => keepPlaying(id, volume, now)),
     flashLights(now),
     ringPhone(now, soft),
+    pageErik(now),
   ]);
 }
 
