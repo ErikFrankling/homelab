@@ -449,9 +449,19 @@ fi
 # (mldsa44-ed25519 needs 10.6).
 kex=$(ssh -Q kex | grep -xE 'mlkem768x25519-sha256|sntrup761x25519-sha512|sntrup761x25519-sha512@openssh.com' | paste -sd, -)
 [ -n "$kex" ] || { echo "no post-quantum kex in this OpenSSH" >&2; exit 1; }
+# Host keys: an ECDSA P-384 key added (NSA/Valsorda 2026-12: move
+# authentication off 256-bit curves; pinned in dotfiles modules/nixos/default.nix
+# and preferred there), plus the distribution's defaults. A HostKey line
+# replaces the defaults, so they are listed again.
+[ -f /etc/ssh/ssh_host_ecdsa384_key ] \
+  || ssh-keygen -q -t ecdsa -b 384 -N '' -f /etc/ssh/ssh_host_ecdsa384_key
 cat > /etc/ssh/sshd_config.d/10-homelab-pq-kex.conf <<EOF
 # homelab ops/updates/install.sh
 KexAlgorithms $kex
+HostKey /etc/ssh/ssh_host_ecdsa384_key
+HostKey /etc/ssh/ssh_host_ed25519_key
+HostKey /etc/ssh/ssh_host_rsa_key
+HostKey /etc/ssh/ssh_host_ecdsa_key
 EOF
 sshd -t
 systemctl reload ssh

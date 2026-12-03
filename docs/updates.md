@@ -50,7 +50,8 @@ answers. On both hosts it
 installs `homelab-update-metrics` (hourly, and after every
 `apt-daily-upgrade` run) which writes
 `/var/lib/prometheus/node-exporter/homelab_updates.prom`, and limits sshd to
-post-quantum key exchange (`/etc/ssh/sshd_config.d/10-homelab-pq-kex.conf`:
+post-quantum key exchange and adds an ECDSA P-384 host key
+(`/etc/ssh/sshd_config.d/10-homelab-pq-kex.conf`:
 ML-KEM-768 or sntrup761 hybrids; k8s's OpenSSH 9.6 has only sntrup761). The
 nix-builder pod's tools (sshd 10.6 with a post-quantum `mldsa44-ed25519` host
 key, nix, harmonia) come from `NIXPKGS_REV` in `apps/nix-builder.yaml`, which
