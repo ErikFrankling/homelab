@@ -35,3 +35,23 @@ spec:
       services:
         - name: external-opencode-pc
           port: 80
+---
+# llama-swap (local LLMs, OpenAI API) on the PC (192.168.50.232:8000). Laptops
+# away from home used plain http://192.168.50.232:8000 across the tailnet,
+# which is WireGuard only (not post-quantum); this route gives it the
+# X25519MLKEM768 TLS the other routes have (2026-12-03). lan-only as above.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: llm
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`llm.erikfrankling.duckdns.org`)
+      middlewares:
+        - name: lan-only
+      services:
+        - name: external-llm-pc
+          port: 80
