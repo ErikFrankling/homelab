@@ -26,14 +26,17 @@ dns:
   ratelimit_subnet_len_ipv6: 56
   ratelimit_whitelist: []
   refuse_any: true
+  # DoH upstreams that negotiate X25519MLKEM768 (2026-12-03; Quad9 offered
+  # only X25519). AdGuard Home is Go, so it offers the hybrid group first.
   upstream_dns:
-    - https://dns10.quad9.net/dns-query
+    - https://cloudflare-dns.com/dns-query
+    - https://dns.google/dns-query
   upstream_dns_file: ""
   bootstrap_dns:
-    - 9.9.9.10
-    - 149.112.112.10
-    - 2620:fe::10
-    - 2620:fe::fe:10
+    - 1.1.1.1
+    - 1.0.0.1
+    - 8.8.8.8
+    - 2606:4700:4700::1111
   fallback_dns: []
   upstream_mode: load_balance
   fastest_timeout: 1s
