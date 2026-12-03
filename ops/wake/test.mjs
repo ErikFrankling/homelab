@@ -56,6 +56,21 @@ const haServer = createServer(async (req, res) => {
   const [, , , domain, service] = req.url.split("/");
   const data = JSON.parse(raw || "{}");
   ha.calls.push({ domain, service, data, at: Date.now() });
+  if (domain === "light") {
+    for (const id of [data.entity_id].flat()) {
+      const l = ha.states[id];
+      if (!l) continue;
+      if (ha.dropLight === id) { ha.dropLight = null; ha.dropped = true; continue; } // a Thread bulb missing a command
+      if (service === "turn_off") l.state = "off";
+      if (service === "turn_on") {
+        l.state = "on";
+        if (data.brightness_pct != null) l.attributes.brightness = Math.round(data.brightness_pct * 2.55);
+        if (data.brightness != null) l.attributes.brightness = data.brightness;
+        if (data.color_temp_kelvin) Object.assign(l.attributes, { color_mode: "color_temp", color_temp_kelvin: data.color_temp_kelvin });
+        if (data.rgb_color || data.hs_color) Object.assign(l.attributes, { color_mode: "hs", color_temp_kelvin: null });
+      }
+    }
+  }
   const mp = ha.states["media_player.bedroom"];
   if (domain === "media_player") {
     if (service === "volume_set") mp.attributes.volume_level = data.volume_level;
@@ -77,7 +92,7 @@ const BASE = `http://127.0.0.1:${PORT}`;
 let proc;
 async function startServer() {
   proc = spawn(process.execPath, [SERVER], {
-    env: { ...process.env, PORT: String(PORT), DATA_FILE: DATA, HA_URL, HA_TOKEN: "test-token", BEEP_URL: BEEP, MINUTE_MS: "1500", TICK_MS: "200", SONG_START_MS: "1000", NOTIFY_AUTHORIZATION: "", INCIDENT_IO_URL: `${HA_URL}/incident`, INCIDENT_IO_TOKEN: "inc-token", SPOTIFY_SPEAKER_URL: `${HA_URL}/librespot`, PAGE_EVERY_MS: "2500", PREVIEW_MS: "1500", TZ: "Europe/Stockholm" },
+    env: { ...process.env, PORT: String(PORT), DATA_FILE: DATA, HA_URL, HA_TOKEN: "test-token", BEEP_URL: BEEP, MINUTE_MS: "1500", TICK_MS: "200", SONG_START_MS: "1000", NOTIFY_AUTHORIZATION: "", INCIDENT_IO_URL: `${HA_URL}/incident`, INCIDENT_IO_TOKEN: "inc-token", SPOTIFY_SPEAKER_URL: `${HA_URL}/librespot`, PAGE_EVERY_MS: "2500", PREVIEW_MS: "1500", SETTLE_EVERY_MS: "400", TZ: "Europe/Stockholm" },
     stdio: ["ignore", "pipe", "pipe"],
   });
   proc.stdout.on("data", (d) => process.env.VERBOSE && process.stdout.write(`  [server] ${d}`));
@@ -172,8 +187,12 @@ try {
 
   // Right answer: quiet, awake.
   t = Date.now();
+  ha.dropLight = "light.bedroom"; // the first "back to normal" for this bulb gets lost
   r = await post("/api/answer", { answer: String(expected()) });
   check(r.body.result === "correct" && r.body.state.run.phase === "awake", "the right answer: awake");
+  await until(() => ha.dropped && ["light.bedroom", "light.ceiling"].every((id) => ha.states[id].state === "on" && ha.states[id].attributes.color_mode === "color_temp" && ha.states[id].attributes.color_temp_kelvin === 4000), "a bulb that missed the command is set again until every light is back to the everyday light", 6000);
+  await new Promise((r) => setTimeout(r, 1200));
+  check(ha.states["light.bedroom"].attributes.color_mode === "color_temp", "and no late blink turns it red again");
   await until(() => called("media_player", "media_stop", () => true, t), "the speaker stops");
   check(called("light", "turn_on", (d) => d.color_temp_kelvin === 4000, t) || (await until(() => called("light", "turn_on", (d) => d.color_temp_kelvin === 4000, t), "lights steady")), "the lights go back to the everyday light (4000 K)");
   check(called("notify", "mobile_app_pixel", (d) => d.message === "clear_notification", t), "the phone notification is cleared");
@@ -209,6 +228,8 @@ try {
 
   // Light pattern and colours from the page, tried with the preview.
   check((await post("/api/lights/preview", { lightColors: ["red"] })).status === 400, "a bad colour is refused");
+  const look = () => ["light.bedroom", "light.ceiling"].map((id) => { const l = ha.states[id]; return [l.state, l.attributes.color_mode, l.attributes.color_temp_kelvin, l.attributes.brightness].join(); }).join(" ");
+  const beforePreview = look();
   t = Date.now();
   r = await post("/api/lights/preview", { lightPattern: "alternate", lightColors: ["#00ff00", "#0000ff"], lightSpeedMs: 400, whiteKelvin: 2700 });
   check(r.status === 200, "a light preview starts");
@@ -218,7 +239,7 @@ try {
   const steps = ha.calls.filter((c) => c.at >= t && c.domain === "light").length;
   await new Promise((r) => setTimeout(r, 2500));
   const after = Date.now();
-  check(called("light", "turn_off", (d) => d.entity_id === "light.bedroom", t), "after the preview the lights go back to how they were (off)");
+  await until(() => look() === beforePreview, `after the preview the lights go back to how they were (${beforePreview})`, 4000);
   await new Promise((r) => setTimeout(r, 800));
   check(!ha.calls.some((c) => c.at >= after && c.domain === "light"), `and the preview stops (${steps} light calls during it)`);
   // Everyday light: all lights together, and what the alarm goes back to.

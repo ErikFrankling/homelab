@@ -189,7 +189,7 @@ export function cleanSettings(current, input) {
   int("checkins", 1, 12);
   int("answerMinutes", 1, 15);
   int("volume", 10, 100);
-  int("lightSpeedMs", 400, 5000);
+  int("lightSpeedMs", 200, 5000);
   int("whiteKelvin", 2200, 6500);
   int("normalBrightness", 1, 100);
   int("normalKelvin", 2200, 6500);

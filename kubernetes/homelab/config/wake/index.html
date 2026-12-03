@@ -99,7 +99,7 @@ function lightControls(d) {
   const colours = [0, 1, 2].map((i) => ({ value: s.lightColors[i] ?? extra[i - 1] ?? "#ff0000", used: i < s.lightColors.length }));
   const pick = (i, c) => `<label class="swatch"><input type="color" name="colour${i}" value="${esc(c.value)}">${i === 0 ? "" : `<input type="checkbox" name="useColour${i}" ${c.used ? "checked" : ""}> use`}</label>`;
   return `<div class="row"><span>Light pattern</span><select name="lightPattern">${Object.entries(d.lightPatterns).map(([k, v]) => `<option value="${k}" ${k === s.lightPattern ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></div>
-      <div class="row"><span>Speed <b id="speedOut">${(s.lightSpeedMs / 1000).toFixed(1)} s</b></span><input type="range" name="lightSpeedMs" min="400" max="5000" step="100" value="${s.lightSpeedMs}" oninput="speedOut.textContent=(this.value/1000).toFixed(1)+' s'"></div>
+      <div class="row"><span>Speed <b id="speedOut">${(s.lightSpeedMs / 1000).toFixed(1)} s</b></span><input type="range" name="lightSpeedMs" min="200" max="5000" step="100" value="${s.lightSpeedMs}" oninput="speedOut.textContent=(this.value/1000).toFixed(1)+' s'"></div>
       <div class="row"><span>Colours (colour bulbs)</span><span class="swatches">${colours.map((c, i) => pick(i, c)).join("")}</span></div>
       <div class="row"><span>White bulbs <b id="kOut">${s.whiteKelvin} K</b></span><input type="range" name="whiteKelvin" min="2200" max="6500" step="100" value="${s.whiteKelvin}" oninput="kOut.textContent=this.value+' K'"></div>
       <div class="buttons"><button type="button" class="ghost" id="preview" ${d.run ? "disabled" : ""}>Preview lights</button></div>`;

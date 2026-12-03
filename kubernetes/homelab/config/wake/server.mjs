@@ -287,7 +287,48 @@ async function restoreLights(saved) {
     await call("light", "turn_on", data);
   }
 }
+// After the alarm, a test or a preview, the lights must end up where they
+// belong even when a Thread bulb drops a command or a late blink lands after
+// the "back to normal" one (2026-12-04: one bulb stayed red after a test).
+// So: send the end state, then check every light every 3 s and resend to the
+// ones that are not there yet, for up to a minute.
+let settle = null; // { targets: Map(id -> wanted state), until, nextAt }
+const SETTLE_EVERY_MS = Number(process.env.SETTLE_EVERY_MS || 3000);
+function normalTargets(ids, on = true) {
+  const s = state.settings;
+  return new Map(ids.map((id) => [id, on ? { state: "on", attributes: { brightness: Math.round((s.normalBrightness ?? 100) * 2.55), color_mode: "color_temp", color_temp_kelvin: s.normalKelvin ?? 4000 } } : { state: "off" }]));
+}
+function settleTo(targets) {
+  settle = { targets, until: Date.now() + 60e3, nextAt: 0 };
+}
+const near = (a, b, tol) => a != null && b != null && Math.abs(a - b) <= tol;
+function lightThere(st, want) {
+  if (!st || st.state === "unavailable") return false;
+  if (want.state !== "on") return st.state === "off";
+  const a = st.attributes ?? {};
+  const w = want.attributes ?? {};
+  if (st.state !== "on" || !near(a.brightness, w.brightness ?? 255, 8)) return false;
+  if (w.color_mode === "color_temp") return a.color_mode === "color_temp" && near(a.color_temp_kelvin, w.color_temp_kelvin, 200);
+  return true;
+}
+async function settleStep(now) {
+  if (now < settle.nextAt) return;
+  settle.nextAt = now + SETTLE_EVERY_MS;
+  const off = [];
+  for (const [id, want] of settle.targets) {
+    if (lightThere(await entityState(id), want)) continue;
+    off.push(id);
+    await restoreLights([{ ...want, entity_id: id }]);
+  }
+  if (!off.length) settle = null;
+  else if (now > settle.until) {
+    console.error(`lights: gave up setting ${off.join(", ")}`);
+    settle = null;
+  }
+}
+
 let lightBusy = false;
+let lightMode = null; // "alarm" | "preview" | null
 async function lightLoop() {
   if (lightBusy) return;
   lightBusy = true;
@@ -295,14 +336,23 @@ async function lightLoop() {
     const now = Date.now();
     const phase = state.run?.phase;
     if (phase === "ringing" || phase === "checkin") {
-      preview = null; // the alarm wins; it sets the lights steady once answered
+      preview = null; // the alarm wins
+      settle = null;
+      lightMode = "alarm";
       await flashLights(now, state.settings);
     } else if (preview && now < preview.until) {
+      lightMode = "preview";
+      settle = null;
       await flashLights(now, preview.settings);
-    } else if (preview) {
-      const saved = preview.saved;
-      preview = null;
-      await restoreLights(saved);
+    } else {
+      if (lightMode === "alarm") settleTo(normalTargets(state.settings.lights)); // answered: the everyday light
+      if (lightMode === "preview" && preview) settleTo(new Map(preview.saved.map((st) => [st.entity_id, st]))); // as they were
+      if (lightMode) {
+        preview = null;
+        lightMode = null;
+        flash = { at: 0, step: -1 };
+      }
+      if (settle) await settleStep(now);
     }
   } catch (e) {
     console.error(`lights: ${e.stack}`);
@@ -380,7 +430,6 @@ async function ringPhone(now, soft) {
 async function quiet() {
   const s = state.settings;
   if (s.speakers.length) await call("media_player", "media_stop", { entity_id: s.speakers });
-  if (s.lights.length) await call("light", "turn_on", { entity_id: s.lights, brightness_pct: s.normalBrightness ?? 100, color_temp_kelvin: s.normalKelvin ?? 4000 });
   if (known.phone) await call("notify", known.phone, { message: "clear_notification", data: { tag: "wake" } });
   speakers.clear();
   phoneAt = 0;
@@ -568,6 +617,7 @@ createServer(async (req, res) => {
       save();
       if (input.on === false) await call("light", "turn_off", { entity_id: ids });
       else await call("light", "turn_on", { entity_id: ids, brightness_pct: s.normalBrightness, color_temp_kelvin: s.normalKelvin });
+      settleTo(normalTargets(ids, input.on !== false)); // and make sure every bulb got it
       await Promise.all(ids.map((id) => entityState(id)));
       return send(res, 200, view());
     }
