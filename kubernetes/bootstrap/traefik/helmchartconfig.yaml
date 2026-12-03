@@ -31,6 +31,10 @@ spec:
               - "1.1.1.1:53"
               - "8.8.8.8:53"
           email: erik.frankling@frankling.se
+          # P-384, not RSA-2048 or P-256 (2026-12-03, NSA PQ advisory: auth
+          # needs ML-DSA or RSA 3072/P-384; the WebPKI has no ML-DSA yet).
+          # Let's Encrypt signs EC keys from its P-384 intermediates.
+          keyType: EC384
           storage: /data/acme.json
     deployment:
       initContainers:
