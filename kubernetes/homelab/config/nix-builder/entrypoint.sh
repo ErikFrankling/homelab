@@ -41,6 +41,11 @@ chmod 0700 /root/.ssh
 if [ ! -f "$state/ssh/ssh_host_ed25519_key" ]; then
   ssh-keygen -q -t ed25519 -N "" -f "$state/ssh/ssh_host_ed25519_key"
 fi
+# Post-quantum host key (OpenSSH 10.6); dotfiles pins it in
+# modules/nixos/auto-update.nix (programs.ssh.knownHosts.nix-builder-pq).
+if [ ! -f "$state/ssh/ssh_host_mldsa44_ed25519_key" ]; then
+  ssh-keygen -q -t mldsa44-ed25519 -N "" -f "$state/ssh/ssh_host_mldsa44_ed25519_key"
+fi
 
 nix-daemon &
 daemon=$!

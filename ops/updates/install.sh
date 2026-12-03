@@ -440,6 +440,22 @@ EOF
   systemctl daemon-reload
 fi
 
+# --- sshd: post-quantum key exchange only (Erik, 2026-12-03) ---------------
+# Hybrid ML-KEM-768 or sntrup761, each with X25519; the defaults also offer
+# plain curve25519 and DH, which a recorded session could be decrypted from
+# later. Each host gets the ones its OpenSSH knows (k8s, 9.6: only
+# sntrup761x25519-sha512@openssh.com). Only Erik's NixOS machines log in
+# (OpenSSH 10.6). Neither host's OpenSSH can do post-quantum host or user keys
+# (mldsa44-ed25519 needs 10.6).
+kex=$(ssh -Q kex | grep -xE 'mlkem768x25519-sha256|sntrup761x25519-sha512|sntrup761x25519-sha512@openssh.com' | paste -sd, -)
+[ -n "$kex" ] || { echo "no post-quantum kex in this OpenSSH" >&2; exit 1; }
+cat > /etc/ssh/sshd_config.d/10-homelab-pq-kex.conf <<EOF
+# homelab ops/updates/install.sh
+KexAlgorithms $kex
+EOF
+sshd -t
+systemctl reload ssh
+
 systemctl enable --now homelab-update-metrics.timer > /dev/null
 systemctl start homelab-update-metrics.service
 systemctl restart apt-daily-upgrade.timer apt-daily.timer

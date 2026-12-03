@@ -11,10 +11,21 @@
   // Not github-actions: a GITHUB_TOKEN may not push changes to workflow files.
   // flux: regenerates kubernetes/bootstrap/flux-system/gotk-components.yaml
   // with `flux install --export` when Flux releases; Flux applies it itself.
-  enabledManagers: ["kubernetes", "flux"],
+  // custom.regex: nixpkgs revisions marked `# renovate: datasource=git-refs`
+  // (the nix-builder's own tools, NIXPKGS_REV), moved to nixos-unstable's head.
+  enabledManagers: ["kubernetes", "flux", "custom.regex"],
   kubernetes: {
     managerFilePatterns: ["/^kubernetes/.+\\.ya?ml$/"],
   },
+  customManagers: [
+    {
+      customType: "regex",
+      managerFilePatterns: ["/^kubernetes/.+\\.ya?ml$/"],
+      matchStrings: [
+        "# renovate: datasource=(?<datasource>git-refs) depName=(?<depName>\\S+) currentValue=(?<currentValue>\\S+)\\s+value: (?<currentDigest>[0-9a-f]{40})",
+      ],
+    },
+  ],
   // A GITHUB_TOKEN push starts no workflow, so there are never checks to wait
   // for. A broken image shows up in Gatus and the alerts instead.
   ignoreTests: true,

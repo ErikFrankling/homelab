@@ -1,5 +1,9 @@
 Port 2222
+# Post-quantum host key (OpenSSH 10.6 mldsa44-ed25519) next to ed25519.
+HostKey /nix/var/builder/ssh/ssh_host_mldsa44_ed25519_key
 HostKey /nix/var/builder/ssh/ssh_host_ed25519_key
+# Post-quantum key exchange only: hybrid ML-KEM-768 or sntrup761 with X25519.
+KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com
 PermitRootLogin prohibit-password
 PasswordAuthentication no
 KbdInteractiveAuthentication no

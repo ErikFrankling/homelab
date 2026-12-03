@@ -49,7 +49,12 @@ seeds `/var/lib/homelab/booted-kernels` with the running kernel when VM 200
 answers. On both hosts it
 installs `homelab-update-metrics` (hourly, and after every
 `apt-daily-upgrade` run) which writes
-`/var/lib/prometheus/node-exporter/homelab_updates.prom`. On k8s it also
+`/var/lib/prometheus/node-exporter/homelab_updates.prom`, and limits sshd to
+post-quantum key exchange (`/etc/ssh/sshd_config.d/10-homelab-pq-kex.conf`:
+ML-KEM-768 or sntrup761 hybrids; k8s's OpenSSH 9.6 has only sntrup761). The
+nix-builder pod's tools (sshd 10.6 with a post-quantum `mldsa44-ed25519` host
+key, nix, harmonia) come from `NIXPKGS_REV` in `apps/nix-builder.yaml`, which
+Renovate moves to the head of nixos-unstable. On k8s it also
 sets cloud-init `ssh_deletekeys: false`: a changed instance-id (any edit to
 VM 200's cloud-init settings in Proxmox) otherwise regenerates the SSH host
 keys on the next boot, as on 2026-10-26. That boot also re-runs Proxmox's
