@@ -65,6 +65,19 @@ Choose speakers and lights on the page; it lists the `media_player.*` and
 
 Spotify share links need Spotify linked in the Sonos app (Premium).
 
+**JBL on the PC, now** (2026-12-04): `media_player.wake_jbl`, MPD on the PC playing
+on the JBL, added to Home Assistant with its MPD integration. It plays the sound
+link from the settings (an audio file; empty = `alarm.mp3`), so it needs no
+Spotify. The go-librespot speaker below signed in but Spotify refused every
+track ("refused the audio key", code 1: no Premium or third-party players
+blocked), so it is off.
+
+**Lights card** (Erik, 2026-12-04): on/off, brightness and warmth for all the
+lights at once (`POST /api/lights {on, brightness, kelvin}`, 409 while the alarm
+asks). The alarm goes back to that brightness and warmth once answered. The
+ring pattern, speed, colours and white tone are in Settings, with a preview
+(`POST /api/lights/preview`).
+
 **JBL on the PC** (`spotify.jbl`, "JBL (PC, Spotify)"; Erik, 2026-12-03: "It's a
 bluetooth JBL speaker"): the JBL Clip 3 is connected to the PC over Bluetooth,
 and go-librespot there is a Spotify Connect speaker named "Wake alarm" with an

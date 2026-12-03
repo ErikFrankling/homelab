@@ -34,6 +34,7 @@
   .swatch { display: flex; align-items: center; gap: 4px; font-size: 14px; }
   .swatch input[type=color] { width: 44px; height: 40px; padding: 2px; }
   .row input[type=range] { width: 50%; }
+  input.warmth { accent-color: #ffb24a; background: linear-gradient(90deg, #ff9b3d, #fff6e0, #cfe3ff); border-radius: 10px; }
   .stack { flex-direction: column; align-items: stretch; }
   .msg { padding: 10px 12px; border-radius: 10px; margin: 10px 0 0; background: #2a2210; color: var(--accent); }
   .msg.bad { background: #2b1416; color: var(--red); }
@@ -104,6 +105,23 @@ function lightControls(d) {
       <div class="buttons"><button type="button" class="ghost" id="preview" ${d.run ? "disabled" : ""}>Preview lights</button></div>`;
 }
 
+function lightsCard(d) {
+  const s = d.settings;
+  const n = d.lightsNow;
+  if (!n.count) return "";
+  const busy = d.run && (d.run.phase === "ringing" || d.run.phase === "checkin");
+  return `<section>
+    <h2>Lights <span class="dim" style="font-weight:400">${n.on ? `${n.on} of ${n.count} on, ${n.brightness}%` : "off"}</span></h2>
+    ${busy ? `<div class="dim">The alarm has the lights until you answer.</div>` : ""}
+    <fieldset id="lightsNow" ${busy ? "disabled" : ""}>
+      <div class="buttons"><button type="button" id="lightsOn">On</button><button type="button" class="ghost" id="lightsOff">Off</button></div>
+      <div class="row"><span>Brightness <b id="bOut">${s.normalBrightness}%</b></span><input type="range" id="bright" min="1" max="100" value="${s.normalBrightness}" oninput="bOut.textContent=this.value+'%'"></div>
+      <div class="row"><span>Warmth <b id="wOut">${s.normalKelvin} K</b></span><input type="range" id="warm" class="warmth" min="2200" max="6500" step="100" value="${s.normalKelvin}" oninput="wOut.textContent=this.value+' K'"></div>
+      <div class="dim" style="font-size:14px">Left is warm, right is cold. All lights together; the alarm also goes back to this once answered.</div>
+    </fieldset>
+  </section>`;
+}
+
 function settingsCard(d) {
   const s = d.settings;
   const lock = d.locked;
@@ -121,7 +139,7 @@ function settingsCard(d) {
       <div class="row"><span>Number of check-ins</span><input type="number" name="checkins" min="1" max="12" value="${s.checkins}"></div>
       <div class="row"><span>Minutes to answer a check-in</span><input type="number" name="answerMinutes" min="1" max="15" value="${s.answerMinutes}"></div>
       <div class="row"><span>Volume %</span><input type="number" name="volume" min="10" max="100" value="${s.volume}"></div>
-      <div class="row stack"><span>Song (Spotify link; empty = beep alarm)</span><input type="url" name="song" value="${esc(s.song)}" placeholder="https://open.spotify.com/track/..."></div>
+      <div class="row stack"><span>Sound (link to an audio file; empty = the alarm beep)</span><input type="url" name="song" value="${esc(s.song)}" placeholder="https://.../alarm.mp3"></div>
       <div class="row stack"><span>Speakers</span>${box("speakers", d.devices.speakers, s.speakers)}</div>
       <div class="row stack"><span>Lights</span>${box("lights", d.devices.lights, s.lights)}</div>
       ${lightControls(d)}
@@ -137,6 +155,7 @@ function render() {
   $("#app").innerHTML = `
     <h1>Wake-up <small>${d.next ? `next alarm ${esc(d.next.text)}` : "alarm off"}</small></h1>
     ${runCard(d)}
+    ${lightsCard(d)}
     ${!d.run && message ? `<section><div class="msg ${message.kind}" style="margin:0">${esc(message.text)}</div></section>` : ""}
     <section>
       <h2>Ready for the morning? <span class="pill ${r.ready ? "ok" : "no"}">${r.ready ? "ready" : "not ready"}</span></h2>
@@ -161,6 +180,11 @@ function render() {
     const phrase = prompt('Ends today\'s alarm and the pages. Type "I am up" to confirm.');
     if (phrase != null) act("/api/emergency-off", { phrase }, "Alarm off for today.");
   });
+  const lightsNow = (on) => act("/api/lights", { on, brightness: Number($("#bright").value), kelvin: Number($("#warm").value) }, on ? "Lights set." : "Lights off.");
+  $("#lightsOn")?.addEventListener("click", () => lightsNow(true));
+  $("#lightsOff")?.addEventListener("click", () => lightsNow(false));
+  $("#bright")?.addEventListener("change", () => lightsNow(true));
+  $("#warm")?.addEventListener("change", () => lightsNow(true));
   $("#stoptest")?.addEventListener("click", () => act("/api/test/stop", null, "Test stopped."));
   $("#test")?.addEventListener("click", () => act("/api/test", null, "Test started."));
   const form = $("#settings");
@@ -205,7 +229,7 @@ async function poll() {
     data = next;
     if (changed) message = null;
     // Don't redraw under the user's fingers while they type an answer or edit settings.
-    if (!editing && document.activeElement?.id !== "ans") render();
+    if (!editing && document.activeElement?.id !== "ans" && document.activeElement?.type !== "range") render();
     else if (changed && document.activeElement?.id === "ans") render();
   } catch {}
 }

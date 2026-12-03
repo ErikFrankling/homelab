@@ -70,10 +70,11 @@ spec:
                   key: notify-authorization
             - name: INCIDENT_IO_URL
               value: https://api.incident.io/v2/alert_events/http/01M85Q7KGTTYNVVF4G9H75YSXQ
-            # go-librespot on the PC, playing on the JBL (dotfiles repo,
-            # modules/home-manager/wake-speaker.nix); only this node may reach it.
-            - name: SPOTIFY_SPEAKER_URL
-              value: http://192.168.50.232:3678
+            # go-librespot on the PC (dotfiles repo, wake-speaker.nix) is off:
+            # Spotify refused its audio (2026-12-04). The JBL plays through MPD
+            # as media_player.wake_jbl instead. To bring it back:
+            # - name: SPOTIFY_SPEAKER_URL
+            #   value: http://192.168.50.232:3678
             - name: INCIDENT_IO_TOKEN
               valueFrom:
                 secretKeyRef:

@@ -175,7 +175,7 @@ try {
   r = await post("/api/answer", { answer: String(expected()) });
   check(r.body.result === "correct" && r.body.state.run.phase === "awake", "the right answer: awake");
   await until(() => called("media_player", "media_stop", () => true, t), "the speaker stops");
-  check(called("light", "turn_on", (d) => d.color_temp_kelvin === 5000, t) || (await until(() => called("light", "turn_on", (d) => d.color_temp_kelvin === 5000, t), "lights steady")), "the lights go steady white");
+  check(called("light", "turn_on", (d) => d.color_temp_kelvin === 4000, t) || (await until(() => called("light", "turn_on", (d) => d.color_temp_kelvin === 4000, t), "lights steady")), "the lights go back to the everyday light (4000 K)");
   check(called("notify", "mobile_app_pixel", (d) => d.message === "clear_notification", t), "the phone notification is cleared");
   await until(() => ha.librespot.paused, "the JBL stops once answered");
   await until(() => { const fired = ha.pages.filter((p) => p.status === "firing").map((p) => p.deduplication_key); const resolved = new Set(ha.pages.filter((p) => p.status === "resolved").map((p) => p.deduplication_key)); return fired.length > 0 && fired.every((k) => resolved.has(k)); }, "every incident.io page is resolved");
@@ -221,6 +221,15 @@ try {
   check(called("light", "turn_off", (d) => d.entity_id === "light.bedroom", t), "after the preview the lights go back to how they were (off)");
   await new Promise((r) => setTimeout(r, 800));
   check(!ha.calls.some((c) => c.at >= after && c.domain === "light"), `and the preview stops (${steps} light calls during it)`);
+  // Everyday light: all lights together, and what the alarm goes back to.
+  t = Date.now();
+  r = await post("/api/lights", { brightness: 40, kelvin: 2700 });
+  check(r.status === 200 && r.body.settings.normalBrightness === 40 && r.body.settings.normalKelvin === 2700, "brightness and warmth are saved");
+  check(called("light", "turn_on", (d) => d.entity_id.length === 2 && d.brightness_pct === 40 && d.color_temp_kelvin === 2700, t), "and set on all the lights at once");
+  r = await post("/api/lights", { on: false });
+  check(r.status === 200 && called("light", "turn_off", (d) => Array.isArray(d.entity_id) && d.entity_id.length === 2, t), "the off button turns them all off");
+  check((await post("/api/lights", { kelvin: 9000 })).status === 400, "a warmth out of range is refused");
+  r = await post("/api/settings", { normalBrightness: 100, normalKelvin: 4000 });
   r = await post("/api/settings", { lightPattern: "pulse", lightColors: ["#ff00ff"], lightSpeedMs: 600 });
   check(r.status === 200 && r.body.settings.lightPattern === "pulse" && r.body.settings.lightColors.join() === "#ff00ff", "the light settings are saved");
 
@@ -230,6 +239,7 @@ try {
   r = await post("/api/test");
   check(r.status === 200 && r.body.run?.test, "a test run starts");
   check((await post("/api/lights/preview", {})).status === 409, "no light preview during a run");
+  check((await post("/api/lights", { brightness: 50 })).status === 409, "the everyday controls wait while the alarm asks");
   await until(() => called("light", "turn_on", (d) => d.rgb_color?.join() === "255,0,255" && d.brightness_pct === 15, t), "the run uses the saved pattern: magenta pulsing down");
   await until(() => called("media_player", "play_media", (d) => d.media_content_id === BEEP, t), "the song fails: the beep alarm plays instead", 6000);
   check(!called("media_player", "volume_set", (d) => d.volume_level > 0.3, t), "a test never goes above 30%");

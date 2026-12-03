@@ -265,6 +265,10 @@ async function flashLights(now, s) {
   return even ? lightsOn(lights, s, half, 100) : lightsOff(lights); // blink
 }
 
+// The lights the everyday controls steer: the alarm's lights, or every light
+// Home Assistant has when none are chosen.
+const everydayLights = () => (state.settings.lights.length ? state.settings.lights : [...known.states.keys()].filter((id) => id.startsWith("light.")));
+
 // Preview from the settings page: the pattern for a few seconds, then the
 // lights go back to how they were.
 let preview = null;
@@ -376,7 +380,7 @@ async function ringPhone(now, soft) {
 async function quiet() {
   const s = state.settings;
   if (s.speakers.length) await call("media_player", "media_stop", { entity_id: s.speakers });
-  if (s.lights.length) await call("light", "turn_on", { entity_id: s.lights, brightness_pct: 100, color_temp_kelvin: 5000 });
+  if (s.lights.length) await call("light", "turn_on", { entity_id: s.lights, brightness_pct: s.normalBrightness ?? 100, color_temp_kelvin: s.normalKelvin ?? 4000 });
   if (known.phone) await call("notify", known.phone, { message: "clear_notification", data: { tag: "wake" } });
   speakers.clear();
   phoneAt = 0;
@@ -471,6 +475,11 @@ function view() {
     now: now.toISOString(),
     settings: state.settings,
     lightPatterns: L.LIGHT_PATTERNS,
+    lightsNow: (() => {
+      const sts = everydayLights().map((id) => known.states.get(id)).filter(Boolean);
+      const on = sts.filter((st) => st.state === "on");
+      return { count: sts.length, on: on.length, brightness: on.length ? Math.round(on.reduce((n, st) => n + (st.attributes.brightness ?? 0), 0) / on.length / 2.55) : 0 };
+    })(),
     run: run && {
       test: run.test,
       phase: run.phase,
@@ -540,6 +549,26 @@ createServer(async (req, res) => {
       L.start(state, now, { test: true });
       save();
       loop();
+      return send(res, 200, view());
+    }
+    // Everyday light: on/off, brightness and warmth for all the lights at once.
+    if (url.pathname === "/api/lights") {
+      const phase = state.run?.phase;
+      if (phase === "ringing" || phase === "checkin") return send(res, 409, { error: "The alarm has the lights now. Answer the sum first." });
+      if (preview) return send(res, 409, { error: "A light preview is running; try again in a few seconds." });
+      let s;
+      try {
+        s = L.cleanSettings(state.settings, { normalBrightness: input.brightness, normalKelvin: input.kelvin });
+      } catch (e) {
+        return send(res, 400, { error: e.message });
+      }
+      const ids = everydayLights();
+      if (!ids.length) return send(res, 400, { error: "No lights in Home Assistant." });
+      state.settings = s;
+      save();
+      if (input.on === false) await call("light", "turn_off", { entity_id: ids });
+      else await call("light", "turn_on", { entity_id: ids, brightness_pct: s.normalBrightness, color_temp_kelvin: s.normalKelvin });
+      await Promise.all(ids.map((id) => entityState(id)));
       return send(res, 200, view());
     }
     if (url.pathname === "/api/lights/preview") {

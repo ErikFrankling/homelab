@@ -30,6 +30,11 @@ export const DEFAULT_SETTINGS = {
   lightSpeedMs: 1500,
   lightColors: ["#ff0000"],
   whiteKelvin: 6500,
+  // Everyday light (Erik, 2026-12-04: "a slider for luminosity and warmth
+  // that steer all together"): set from the Lights card, and what the lights
+  // go back to once the alarm is answered.
+  normalBrightness: 100,
+  normalKelvin: 4000,
 };
 export const LIGHT_PATTERNS = {
   blink: "Blink on and off",
@@ -186,6 +191,8 @@ export function cleanSettings(current, input) {
   int("volume", 10, 100);
   int("lightSpeedMs", 400, 5000);
   int("whiteKelvin", 2200, 6500);
+  int("normalBrightness", 1, 100);
+  int("normalKelvin", 2200, 6500);
   if (input.lightPattern !== undefined) {
     if (!(input.lightPattern in LIGHT_PATTERNS)) throw new Error(`lightPattern must be one of ${Object.keys(LIGHT_PATTERNS).join(", ")}`);
     s.lightPattern = input.lightPattern;
@@ -197,7 +204,7 @@ export function cleanSettings(current, input) {
   }
   if (input.song !== undefined) {
     const song = String(input.song).trim();
-    if (song && !/^https:\/\/open\.spotify\.com\//.test(song) && !/^spotify:/.test(song)) throw new Error("song must be a Spotify link or empty");
+    if (song && !/^https?:\/\//.test(song) && !/^spotify:/.test(song)) throw new Error("the sound must be a link (an audio file or Spotify) or empty");
     s.song = song;
   }
   for (const k of ["speakers", "lights"]) {
