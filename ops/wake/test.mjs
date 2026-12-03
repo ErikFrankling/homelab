@@ -130,6 +130,7 @@ try {
   check((await post("/api/test/stop")).status === 409, "can't stop a real alarm as if it were a test");
   check((await post("/api/test")).status === 409, "can't start a test over it");
   check(!("stop" in (await state())), "the API has no stop for a real run");
+  check((await post("/api/emergency-off", { phrase: "I am up" })).status === 409, "no emergency off while it rings");
 
   // Turning the speaker down, muting or pausing it doesn't help.
   let t = Date.now();
@@ -153,6 +154,7 @@ try {
   check(called("notify", "mobile_app_pixel", (d) => d.message === "clear_notification", t), "the phone notification is cleared");
   await until(() => { const fired = ha.pages.filter((p) => p.status === "firing").map((p) => p.deduplication_key); const resolved = new Set(ha.pages.filter((p) => p.status === "resolved").map((p) => p.deduplication_key)); return fired.length > 0 && fired.every((k) => resolved.has(k)); }, "every incident.io page is resolved");
   check((await post("/api/settings", { enabled: false })).status === 409, "can't switch off while awake between check-ins");
+  check((await post("/api/emergency-off", { phrase: "off" })).status === 409 && (await phase()) === "awake", "the emergency off needs the phrase");
 
   // A restart doesn't end it.
   await stopServer();
@@ -190,6 +192,20 @@ try {
   check(r.status === 200 && r.body.run === null, "a test can be stopped");
   check(ha.pages.some((p) => p.status === "firing" && p.title.startsWith("TEST: ") && p.at >= t), "a test page says TEST");
   await until(() => ha.pages.filter((p) => p.status === "resolved" && p.title.startsWith("TEST: ")).length > 0, "the test page is resolved when the test stops");
+  check((await post("/api/emergency-off", { phrase: "I am up" })).status === 409, "the emergency off is for a real run, not a test or no run");
+
+  // The emergency off on its own (a second real run in one day needs the clock).
+  const L = await import(new URL("../../kubernetes/homelab/config/wake/logic.mjs", import.meta.url).pathname);
+  const st = { settings: { ...L.DEFAULT_SETTINGS }, history: [] };
+  const at = new Date();
+  L.start(st, at);
+  check(L.emergencyOff(st, at, "I am up") && st.run, "logic: not while it rings");
+  L.answer(st, at, String(L.expected(st.run.question)));
+  check(L.emergencyOff(st, at, "nope") && st.run.phase === "awake", "logic: not without the phrase");
+  check(L.emergencyOff(st, at, " i am UP ") === null && st.run === null && /Emergency off/.test(st.history.at(-1).text), "logic: ends the run once awake");
+  L.start(st, at); L.answer(st, at, String(L.expected(st.run.question)));
+  L.tick(st, new Date(at.getTime() + 11 * 60e3));
+  check(st.run.phase === "checkin" && L.emergencyOff(st, at, "I am up") === null && st.run === null, "logic: ends it during a check-in too");
 } catch (e) {
   check(false, e.stack);
 } finally {

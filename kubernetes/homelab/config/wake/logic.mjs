@@ -5,9 +5,10 @@
 //   awake    quiet; the next check-in comes after `checkinMinutes`
 //   checkin  a softer ring with a new sum, `answerMinutes` to answer it
 // A check-in left unanswered goes back to ringing and the count starts over.
-// The run ends only after `checkins` check-ins in a row are answered. There
-// is no way to end a real run from the page or the API; a test run can be
-// stopped. Settings are locked during a run and in the hour before the wake
+// The run ends after `checkins` check-ins in a row are answered, or with the
+// emergency off (a meeting, say): it ends a real run, but only once the first
+// ring has been answered and not while it rings, and only with the phrase
+// typed, so it never replaces waking up. A test run can always be stopped. Settings are locked during a run and in the hour before the wake
 // time, so the alarm can't be switched off half-asleep.
 
 export const DEFAULT_SETTINGS = {
@@ -129,6 +130,20 @@ export function answer(state, now, value, { minuteMs = 60e3, rand } = {}) {
   run.nextCheckinAt = new Date(now.getTime() + rs.checkinMinutes * minuteMs).toISOString();
   log(state, now, run.done === 0 ? "Answered: awake" : `Check-in ${run.done} of ${rs.checkins} answered`);
   return "correct";
+}
+
+export const EMERGENCY_PHRASE = "I am up";
+
+// Returns null when it ended the run, else why not.
+export function emergencyOff(state, now, phrase) {
+  const run = state.run;
+  if (!run || run.test) return "no alarm is running";
+  if (run.phase === "ringing") return "it is ringing: answer the sum first";
+  if (String(phrase ?? "").trim().toLowerCase() !== EMERGENCY_PHRASE.toLowerCase()) return `type "${EMERGENCY_PHRASE}" to confirm`;
+  log(state, now, `Emergency off after ${run.done} of ${runSettings(state).checkins} check-ins`);
+  state.run = null;
+  state.lastFinished = now.toISOString();
+  return null;
 }
 
 export function stopTest(state, now) {

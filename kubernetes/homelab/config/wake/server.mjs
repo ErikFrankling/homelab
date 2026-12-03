@@ -402,6 +402,13 @@ createServer(async (req, res) => {
       loop();
       return send(res, 200, view());
     }
+    if (url.pathname === "/api/emergency-off") {
+      const why = L.emergencyOff(state, now, input.phrase);
+      if (why) return send(res, 409, { error: `Not now: ${why}.` });
+      save();
+      loop();
+      return send(res, 200, view());
+    }
     if (url.pathname === "/api/test/stop") {
       if (!L.stopTest(state, now)) return send(res, 409, { error: "Only a test run can be stopped. Answer the sums to finish the alarm." });
       save();

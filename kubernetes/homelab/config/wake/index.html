@@ -84,7 +84,7 @@ function runCard(d) {
     ${asking ? `<div class="q">${esc(r.question)} = ?</div>
       <form class="answer" id="answer"><input id="ans" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autofocus placeholder="answer"><button>Answer</button></form>` : ""}
     ${message ? `<div class="msg ${message.kind}">${esc(message.text)}</div>` : ""}
-    ${r.test ? `<div class="buttons"><button class="ghost" id="stoptest">Stop test</button></div>` : `<div class="dim" style="margin-top:10px;font-size:14px">There is no off button. Answer every check-in to finish.</div>`}
+    ${r.test ? `<div class="buttons"><button class="ghost" id="stoptest">Stop test</button></div>` : r.phase === "ringing" ? `<div class="dim" style="margin-top:10px;font-size:14px">Answer the sum. Once you have, there is an emergency off for meetings.</div>` : `<div class="buttons"><button class="ghost" id="emergency">Emergency off (meeting)</button></div>`}
   </section>`;
 }
 
@@ -139,6 +139,10 @@ function render() {
       data = out.state;
     } catch (err) { message = { kind: "bad", text: err.message }; }
     render();
+  });
+  $("#emergency")?.addEventListener("click", () => {
+    const phrase = prompt('Ends today\'s alarm and the pages. Type "I am up" to confirm.');
+    if (phrase != null) act("/api/emergency-off", { phrase }, "Alarm off for today.");
   });
   $("#stoptest")?.addEventListener("click", () => act("/api/test/stop", null, "Test stopped."));
   $("#test")?.addEventListener("click", () => act("/api/test", null, "Test started."));

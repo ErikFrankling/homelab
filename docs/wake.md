@@ -29,13 +29,21 @@ devices: the service calls its REST API with a long-lived token
    Sonos app, no internet), the speaker plays the beep alarm
    (`config/home-assistant/alarm.mp3`, served by Home Assistant) instead.
 
-**No way out.** The page and the API have no stop for a real run. Settings
+**No way out, except the emergency off.** Settings
 (including switching the alarm off) are locked while a run is on and in the
 hour before the wake time. State is `/data/state.json` on PVC `wake-data`, so a
 restart carries on where it was. If the pod is down at the wake time, it
 starts as soon as it is back, up to 45 minutes late. The only way out besides
 the sums is the cluster itself (scaling the deployment down, editing the
 state file), deliberately out of reach from bed.
+
+**Emergency off** (for a meeting; Erik, 2026-12-03: "a way to actually
+guarantee it will be quiet"): a button on the page once the first ring is
+answered, during the quiet wait or a check-in, never while it rings. It asks
+for the phrase "I am up", ends the day's run, quiets the devices and resolves
+the incident.io pages, so nothing more sounds that day. Ringing again after a
+missed check-in takes one sum first. For a meeting you know about, switch the
+alarm off or move it in Settings the evening before.
 
 **Test** (on the page): the whole flow, incident.io page included (titled
 "TEST:"), at 30% volume with 1-minute check-ins, 2 of them, 1 minute to
@@ -78,4 +86,5 @@ kubectl -n homelab exec deploy/wake -- cat /data/state.json
 - `POST /api/answer {"answer": "231"}`
 - `POST /api/settings {...}`: 409 while locked
 - `POST /api/test`, `POST /api/test/stop` (test runs only)
+- `POST /api/emergency-off {"phrase": "I am up"}`: ends a real run, 409 while it rings
 - `GET /healthz`
