@@ -34,6 +34,7 @@
   .swatch { display: flex; align-items: center; gap: 4px; font-size: 14px; }
   .swatch input[type=color] { width: 44px; height: 40px; padding: 2px; }
   .row input[type=range] { width: 50%; }
+  button.sleep { width: 100%; font-size: 20px; padding: 16px; background: #1b2240; border-color: #3a4a8a; }
   input.warmth { accent-color: #ffb24a; background: linear-gradient(90deg, #ff9b3d, #fff6e0, #cfe3ff); border-radius: 10px; }
   .stack { flex-direction: column; align-items: stretch; }
   .msg { padding: 10px 12px; border-radius: 10px; margin: 10px 0 0; background: #2a2210; color: var(--accent); }
@@ -114,6 +115,7 @@ function lightsCard(d) {
     <h2>Lights <span class="dim" style="font-weight:400">${n.on ? `${n.on} of ${n.count} on, ${n.brightness}%` : "off"}</span></h2>
     ${busy ? `<div class="dim">The alarm has the lights until you answer.</div>` : ""}
     <fieldset id="lightsNow" ${busy ? "disabled" : ""}>
+      <div class="buttons"><button type="button" class="sleep" id="sleep">Go to sleep: all lights off</button></div>
       <div class="buttons"><button type="button" id="lightsOn">On</button><button type="button" class="ghost" id="lightsOff">Off</button></div>
       <div class="row"><span>Brightness <b id="bOut">${s.normalBrightness}%</b></span><input type="range" id="bright" min="1" max="100" value="${s.normalBrightness}" oninput="bOut.textContent=this.value+'%'"></div>
       <div class="row"><span>Warmth <b id="wOut">${s.normalKelvin} K</b></span><input type="range" id="warm" class="warmth" min="2200" max="6500" step="100" value="${s.normalKelvin}" oninput="wOut.textContent=this.value+' K'"></div>
@@ -183,6 +185,7 @@ function render() {
   const lightsNow = (on) => act("/api/lights", { on, brightness: Number($("#bright").value), kelvin: Number($("#warm").value) }, on ? "Lights set." : "Lights off.");
   $("#lightsOn")?.addEventListener("click", () => lightsNow(true));
   $("#lightsOff")?.addEventListener("click", () => lightsNow(false));
+  $("#sleep")?.addEventListener("click", () => act("/api/lights", { on: false, brightness: Number($("#bright").value), kelvin: Number($("#warm").value) }, data.next ? `Good night. Lights off; the alarm is set for ${data.next.text}.` : "Good night. Lights off. The alarm is switched off!"));
   $("#bright")?.addEventListener("change", () => lightsNow(true));
   $("#warm")?.addEventListener("change", () => lightsNow(true));
   $("#stoptest")?.addEventListener("click", () => act("/api/test/stop", null, "Test stopped."));
