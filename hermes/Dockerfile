@@ -1,4 +1,5 @@
-FROM debian:bookworm
+# trixie: OpenSSL 3.5 (hybrid X25519MLKEM768 TLS); bookworm has OpenSSL 3.0.
+FROM debian:trixie
 
 ARG HERMES_COMMIT=43bca6d107c86efc7e60a4a35ca8a55e1b4b4c1e
 
