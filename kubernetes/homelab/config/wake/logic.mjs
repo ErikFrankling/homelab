@@ -23,6 +23,19 @@ export const DEFAULT_SETTINGS = {
   song: "https://open.spotify.com/track/0nrRP2bk19rLc0orkWPQk2",
   speakers: [],
   lights: [],
+  // How the lights ring (Erik, 2026-12-03: "customize the blinking patterns
+  // and colors in the UI"). Colour bulbs step through lightColors; white-only
+  // bulbs use whiteKelvin.
+  lightPattern: "blink",
+  lightSpeedMs: 1500,
+  lightColors: ["#ff0000"],
+  whiteKelvin: 6500,
+};
+export const LIGHT_PATTERNS = {
+  blink: "Blink on and off",
+  alternate: "Alternate (half on, half off)",
+  pulse: "Pulse bright and dim",
+  steady: "Steady on (colours cycle)",
 };
 
 export const LOCK_MINUTES = 60; // before the wake time
@@ -171,6 +184,17 @@ export function cleanSettings(current, input) {
   int("checkins", 1, 12);
   int("answerMinutes", 1, 15);
   int("volume", 10, 100);
+  int("lightSpeedMs", 400, 5000);
+  int("whiteKelvin", 2200, 6500);
+  if (input.lightPattern !== undefined) {
+    if (!(input.lightPattern in LIGHT_PATTERNS)) throw new Error(`lightPattern must be one of ${Object.keys(LIGHT_PATTERNS).join(", ")}`);
+    s.lightPattern = input.lightPattern;
+  }
+  if (input.lightColors !== undefined) {
+    const c = input.lightColors;
+    if (!Array.isArray(c) || c.length < 1 || c.length > 6 || !c.every((x) => /^#[0-9a-f]{6}$/i.test(x))) throw new Error("lightColors must be 1 to 6 colours like #ff0000");
+    s.lightColors = c.map((x) => x.toLowerCase());
+  }
   if (input.song !== undefined) {
     const song = String(input.song).trim();
     if (song && !/^https:\/\/open\.spotify\.com\//.test(song) && !/^spotify:/.test(song)) throw new Error("song must be a Spotify link or empty");

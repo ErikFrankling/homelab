@@ -186,7 +186,7 @@ function readiness() {
 // Per speaker: when the song was last started, whether it ever played, and
 // whether it fell back to the beep because the song would not start.
 const speakers = new Map();
-let flash = { at: 0, red: false };
+let flash = { at: 0, step: -1 };
 let phoneAt = 0;
 let lastPhase = null;
 
@@ -226,20 +226,83 @@ async function keepPlaying(id, volume, now) {
   await startPlaying(id, volume, now);
 }
 
-// Blink on and off at full brightness: red on colour bulbs, cold white on
-// white-only ones (red is not something they can show).
+// The lights ring in the pattern from the settings (logic.mjs,
+// LIGHT_PATTERNS): colour bulbs step through the chosen colours, white-only
+// bulbs (they can't show colours) use the chosen white. One step every
+// lightSpeedMs, from its own fast loop (lightLoop) so it isn't tied to the
+// 2-second alarm loop.
 const COLOUR_MODES = ["hs", "rgb", "rgbw", "rgbww", "xy"];
-async function flashLights(now) {
-  const lights = state.settings.lights;
-  if (!lights.length || now - flash.at < 1500) return;
-  flash = { at: now, on: !flash.on };
-  if (!flash.on) return void (await call("light", "turn_off", { entity_id: lights, transition: 0 }));
-  const colour = lights.filter((id) => (known.states.get(id)?.attributes?.supported_color_modes ?? []).some((m) => COLOUR_MODES.includes(m)));
-  const white = lights.filter((id) => !colour.includes(id));
+const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+async function lightsOn(ids, s, colourIndex, brightness) {
+  if (!ids.length) return;
+  const colour = ids.filter((id) => (known.states.get(id)?.attributes?.supported_color_modes ?? []).some((m) => COLOUR_MODES.includes(m)));
+  const white = ids.filter((id) => !colour.includes(id));
+  const colours = s.lightColors?.length ? s.lightColors : ["#ff0000"];
   await Promise.all([
-    colour.length && call("light", "turn_on", { entity_id: colour, brightness_pct: 100, rgb_color: [255, 0, 0], transition: 0 }),
-    white.length && call("light", "turn_on", { entity_id: white, brightness_pct: 100, color_temp_kelvin: 6500, transition: 0 }),
+    colour.length && call("light", "turn_on", { entity_id: colour, brightness_pct: brightness, rgb_color: hexRgb(colours[colourIndex % colours.length]), transition: 0 }),
+    white.length && call("light", "turn_on", { entity_id: white, brightness_pct: brightness, color_temp_kelvin: s.whiteKelvin ?? 6500, transition: 0 }),
   ]);
+}
+const lightsOff = (ids) => ids.length && call("light", "turn_off", { entity_id: ids, transition: 0 });
+
+async function flashLights(now, s) {
+  const lights = s.lights;
+  if (!lights.length || now - flash.at < (s.lightSpeedMs ?? 1500)) return;
+  const step = (flash.step ?? -1) + 1;
+  flash = { at: now, step };
+  const even = step % 2 === 0;
+  const half = Math.floor(step / 2); // a colour per on/off pair
+  if (s.lightPattern === "pulse") return lightsOn(lights, s, half, even ? 100 : 15);
+  if (s.lightPattern === "steady") return lightsOn(lights, s, step, 100);
+  if (s.lightPattern === "alternate" && lights.length > 1) {
+    const a = lights.filter((_, i) => i % 2 === 0);
+    const b = lights.filter((_, i) => i % 2 === 1);
+    const [on, off] = even ? [a, b] : [b, a];
+    return Promise.all([lightsOn(on, s, half, 100), lightsOff(off)]);
+  }
+  return even ? lightsOn(lights, s, half, 100) : lightsOff(lights); // blink
+}
+
+// Preview from the settings page: the pattern for a few seconds, then the
+// lights go back to how they were.
+let preview = null;
+const PREVIEW_MS = Number(process.env.PREVIEW_MS || 8000);
+async function restoreLights(saved) {
+  for (const st of saved) {
+    const id = st.entity_id;
+    if (st.state !== "on") {
+      await call("light", "turn_off", { entity_id: id });
+      continue;
+    }
+    const a = st.attributes ?? {};
+    const data = { entity_id: id, brightness: a.brightness ?? 255 };
+    if (a.color_mode === "color_temp" && a.color_temp_kelvin) data.color_temp_kelvin = a.color_temp_kelvin;
+    else if (a.hs_color) data.hs_color = a.hs_color;
+    await call("light", "turn_on", data);
+  }
+}
+let lightBusy = false;
+async function lightLoop() {
+  if (lightBusy) return;
+  lightBusy = true;
+  try {
+    const now = Date.now();
+    const phase = state.run?.phase;
+    if (phase === "ringing" || phase === "checkin") {
+      preview = null; // the alarm wins; it sets the lights steady once answered
+      await flashLights(now, state.settings);
+    } else if (preview && now < preview.until) {
+      await flashLights(now, preview.settings);
+    } else if (preview) {
+      const saved = preview.saved;
+      preview = null;
+      await restoreLights(saved);
+    }
+  } catch (e) {
+    console.error(`lights: ${e.stack}`);
+  } finally {
+    lightBusy = false;
+  }
 }
 
 // incident.io: a page when the alarm starts ringing, again every 5 minutes
@@ -333,7 +396,6 @@ async function devices(now) {
   const volume = (rs.volume / 100) * (soft ? 0.7 : 1);
   await Promise.all([
     ...state.settings.speakers.map((id) => keepPlaying(id, volume, now)),
-    flashLights(now),
     ringPhone(now, soft),
     pageErik(now),
   ]);
@@ -406,6 +468,7 @@ function view() {
   return {
     now: now.toISOString(),
     settings: state.settings,
+    lightPatterns: L.LIGHT_PATTERNS,
     run: run && {
       test: run.test,
       phase: run.phase,
@@ -477,6 +540,20 @@ createServer(async (req, res) => {
       loop();
       return send(res, 200, view());
     }
+    if (url.pathname === "/api/lights/preview") {
+      if (state.run) return send(res, 409, { error: "Not while the alarm or a test is running." });
+      let s;
+      try {
+        s = L.cleanSettings(state.settings, input);
+      } catch (e) {
+        return send(res, 400, { error: e.message });
+      }
+      if (!s.lights.length) return send(res, 400, { error: "Choose some lights first." });
+      const saved = preview?.saved ?? (await Promise.all(s.lights.map((id) => entityState(id)))).filter(Boolean);
+      flash = { at: 0, step: -1 };
+      preview = { until: Date.now() + PREVIEW_MS, settings: s, saved };
+      return send(res, 200, view());
+    }
     if (url.pathname === "/api/emergency-off") {
       const why = L.emergencyOff(state, now, input.phrase);
       if (why) return send(res, 409, { error: `Not now: ${why}.` });
@@ -499,3 +576,4 @@ createServer(async (req, res) => {
 if (state.run) console.log(`Resuming a ${state.run.test ? "test" : "real"} run in phase ${state.run.phase}`);
 refresh().then(loop);
 setInterval(loop, TICK_MS);
+setInterval(lightLoop, Math.min(100, TICK_MS));

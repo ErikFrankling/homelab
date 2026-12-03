@@ -30,6 +30,10 @@
   .row:first-of-type { border-top: 0; }
   .row input[type=number], .row input[type=time] { width: 120px; text-align: right; }
   .row input[type=url] { width: 100%; }
+  .swatches { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+  .swatch { display: flex; align-items: center; gap: 4px; font-size: 14px; }
+  .swatch input[type=color] { width: 44px; height: 40px; padding: 2px; }
+  .row input[type=range] { width: 50%; }
   .stack { flex-direction: column; align-items: stretch; }
   .msg { padding: 10px 12px; border-radius: 10px; margin: 10px 0 0; background: #2a2210; color: var(--accent); }
   .msg.bad { background: #2b1416; color: var(--red); }
@@ -88,6 +92,18 @@ function runCard(d) {
   </section>`;
 }
 
+function lightControls(d) {
+  const s = d.settings;
+  const extra = ["#0000ff", "#ffffff"];
+  const colours = [0, 1, 2].map((i) => ({ value: s.lightColors[i] ?? extra[i - 1] ?? "#ff0000", used: i < s.lightColors.length }));
+  const pick = (i, c) => `<label class="swatch"><input type="color" name="colour${i}" value="${esc(c.value)}">${i === 0 ? "" : `<input type="checkbox" name="useColour${i}" ${c.used ? "checked" : ""}> use`}</label>`;
+  return `<div class="row"><span>Light pattern</span><select name="lightPattern">${Object.entries(d.lightPatterns).map(([k, v]) => `<option value="${k}" ${k === s.lightPattern ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></div>
+      <div class="row"><span>Speed <b id="speedOut">${(s.lightSpeedMs / 1000).toFixed(1)} s</b></span><input type="range" name="lightSpeedMs" min="400" max="5000" step="100" value="${s.lightSpeedMs}" oninput="speedOut.textContent=(this.value/1000).toFixed(1)+' s'"></div>
+      <div class="row"><span>Colours (colour bulbs)</span><span class="swatches">${colours.map((c, i) => pick(i, c)).join("")}</span></div>
+      <div class="row"><span>White bulbs <b id="kOut">${s.whiteKelvin} K</b></span><input type="range" name="whiteKelvin" min="2200" max="6500" step="100" value="${s.whiteKelvin}" oninput="kOut.textContent=this.value+' K'"></div>
+      <div class="buttons"><button type="button" class="ghost" id="preview" ${d.run ? "disabled" : ""}>Preview lights</button></div>`;
+}
+
 function settingsCard(d) {
   const s = d.settings;
   const lock = d.locked;
@@ -108,6 +124,7 @@ function settingsCard(d) {
       <div class="row stack"><span>Song (Spotify link; empty = beep alarm)</span><input type="url" name="song" value="${esc(s.song)}" placeholder="https://open.spotify.com/track/..."></div>
       <div class="row stack"><span>Speakers</span>${box("speakers", d.devices.speakers, s.speakers)}</div>
       <div class="row stack"><span>Lights</span>${box("lights", d.devices.lights, s.lights)}</div>
+      ${lightControls(d)}
       <div class="buttons"><button>Save</button></div>
     </fieldset></form>
   </section>`;
@@ -147,23 +164,32 @@ function render() {
   $("#stoptest")?.addEventListener("click", () => act("/api/test/stop", null, "Test stopped."));
   $("#test")?.addEventListener("click", () => act("/api/test", null, "Test started."));
   const form = $("#settings");
+  $("#preview")?.addEventListener("click", () => act("/api/lights/preview", formSettings(form), "Previewing the lights for a few seconds."));
   form?.addEventListener("focusin", () => (editing = true));
   form?.addEventListener("submit", (e) => {
     e.preventDefault();
-    const f = new FormData(form);
     editing = false;
-    act("/api/settings", {
-      enabled: form.enabled.checked,
-      time: f.get("time"),
-      checkinMinutes: Number(f.get("checkinMinutes")),
-      checkins: Number(f.get("checkins")),
-      answerMinutes: Number(f.get("answerMinutes")),
-      volume: Number(f.get("volume")),
-      song: f.get("song"),
-      speakers: f.getAll("speakers"),
-      lights: f.getAll("lights"),
-    }, "Saved.");
+    act("/api/settings", formSettings(form), "Saved.");
   });
+}
+
+function formSettings(form) {
+  const f = new FormData(form);
+  return {
+    enabled: form.enabled.checked,
+    time: f.get("time"),
+    checkinMinutes: Number(f.get("checkinMinutes")),
+    checkins: Number(f.get("checkins")),
+    answerMinutes: Number(f.get("answerMinutes")),
+    volume: Number(f.get("volume")),
+    song: f.get("song"),
+    speakers: f.getAll("speakers"),
+    lights: f.getAll("lights"),
+    lightPattern: f.get("lightPattern"),
+    lightSpeedMs: Number(f.get("lightSpeedMs")),
+    lightColors: [0, 1, 2].filter((i) => i === 0 || f.get(`useColour${i}`)).map((i) => f.get(`colour${i}`)),
+    whiteKelvin: Number(f.get("whiteKelvin")),
+  };
 }
 
 async function act(path, body, ok) {

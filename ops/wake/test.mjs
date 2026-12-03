@@ -77,7 +77,7 @@ const BASE = `http://127.0.0.1:${PORT}`;
 let proc;
 async function startServer() {
   proc = spawn(process.execPath, [SERVER], {
-    env: { ...process.env, PORT: String(PORT), DATA_FILE: DATA, HA_URL, HA_TOKEN: "test-token", BEEP_URL: BEEP, MINUTE_MS: "1500", TICK_MS: "200", SONG_START_MS: "1000", NOTIFY_AUTHORIZATION: "", INCIDENT_IO_URL: `${HA_URL}/incident`, INCIDENT_IO_TOKEN: "inc-token", SPOTIFY_SPEAKER_URL: `${HA_URL}/librespot`, PAGE_EVERY_MS: "2500", TZ: "Europe/Stockholm" },
+    env: { ...process.env, PORT: String(PORT), DATA_FILE: DATA, HA_URL, HA_TOKEN: "test-token", BEEP_URL: BEEP, MINUTE_MS: "1500", TICK_MS: "200", SONG_START_MS: "1000", NOTIFY_AUTHORIZATION: "", INCIDENT_IO_URL: `${HA_URL}/incident`, INCIDENT_IO_TOKEN: "inc-token", SPOTIFY_SPEAKER_URL: `${HA_URL}/librespot`, PAGE_EVERY_MS: "2500", PREVIEW_MS: "1500", TZ: "Europe/Stockholm" },
     stdio: ["ignore", "pipe", "pipe"],
   });
   proc.stdout.on("data", (d) => process.env.VERBOSE && process.stdout.write(`  [server] ${d}`));
@@ -207,11 +207,30 @@ try {
   check(s.readiness.ready, "readiness: ready with speaker, light and phone");
   check(s.next?.text.startsWith("tomorrow"), `next alarm tomorrow (${s.next?.text})`);
 
+  // Light pattern and colours from the page, tried with the preview.
+  check((await post("/api/lights/preview", { lightColors: ["red"] })).status === 400, "a bad colour is refused");
+  t = Date.now();
+  r = await post("/api/lights/preview", { lightPattern: "alternate", lightColors: ["#00ff00", "#0000ff"], lightSpeedMs: 400, whiteKelvin: 2700 });
+  check(r.status === 200, "a light preview starts");
+  await until(() => called("light", "turn_on", (d) => d.entity_id.join() === "light.bedroom" && d.rgb_color?.join() === "0,255,0", t) && called("light", "turn_off", (d) => d.entity_id.join() === "light.ceiling", t), "alternate: one light on in the chosen colour while the other is off");
+  await until(() => called("light", "turn_on", (d) => d.entity_id.join() === "light.ceiling" && d.color_temp_kelvin === 2700, t), "the white-only light uses the chosen white");
+  await until(() => called("light", "turn_on", (d) => d.rgb_color?.join() === "0,0,255", t), "the second colour comes next");
+  const steps = ha.calls.filter((c) => c.at >= t && c.domain === "light").length;
+  await new Promise((r) => setTimeout(r, 2500));
+  const after = Date.now();
+  check(called("light", "turn_off", (d) => d.entity_id === "light.bedroom", t), "after the preview the lights go back to how they were (off)");
+  await new Promise((r) => setTimeout(r, 800));
+  check(!ha.calls.some((c) => c.at >= after && c.domain === "light"), `and the preview stops (${steps} light calls during it)`);
+  r = await post("/api/settings", { lightPattern: "pulse", lightColors: ["#ff00ff"], lightSpeedMs: 600 });
+  check(r.status === 200 && r.body.settings.lightPattern === "pulse" && r.body.settings.lightColors.join() === "#ff00ff", "the light settings are saved");
+
   // Test run where Spotify won't start: beep instead, low volume, stoppable.
   ha.spotifyWorks = false;
   t = Date.now();
   r = await post("/api/test");
   check(r.status === 200 && r.body.run?.test, "a test run starts");
+  check((await post("/api/lights/preview", {})).status === 409, "no light preview during a run");
+  await until(() => called("light", "turn_on", (d) => d.rgb_color?.join() === "255,0,255" && d.brightness_pct === 15, t), "the run uses the saved pattern: magenta pulsing down");
   await until(() => called("media_player", "play_media", (d) => d.media_content_id === BEEP, t), "the song fails: the beep alarm plays instead", 6000);
   check(!called("media_player", "volume_set", (d) => d.volume_level > 0.3, t), "a test never goes above 30%");
   r = await post("/api/test/stop");
