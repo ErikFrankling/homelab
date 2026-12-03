@@ -16,8 +16,10 @@ action='modify' if any(x['realm']=='homelab' for x in realms) else 'add'
 args=['pveum','realm',action,'homelab']
 if action=='add': args+=['--type','openid']
 args+=['--issuer-url','https://auth.erikfrankling.duckdns.org/application/o/proxmox/',
-       '--client-id','homelab-proxmox','--client-key',secret,'--username-claim','preferred_username',
+       '--client-id','homelab-proxmox','--client-key',secret,
        '--autocreate','0','--default','1','--scopes','email profile']
+# username-claim can only be set when the realm is created.
+if action=='add': args+=['--username-claim','preferred_username']
 subprocess.run(args,check=True,stdout=subprocess.DEVNULL)
 users=json.loads(subprocess.check_output(['pveum','user','list','--output-format','json']))
 if not any(x['userid']=='akadmin@homelab' for x in users):

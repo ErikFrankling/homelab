@@ -57,6 +57,14 @@ content-hashed because Authentik discovers mounted blueprint changes. Client
 secrets come from the worker environment, not plaintext blueprint content.
 Changing an environment secret requires restarting the consumer via a pod
 spec change. Use a health-watch maintenance window before deployment.
+A restarted worker does not re-apply an unchanged blueprint file, so a new
+client secret in the environment reaches Authentik only with
+`kubectl -n homelab exec deploy/authentik-worker -- ak apply_blueprint
+/blueprints/mounted/cm-authentik-blueprints/homelab.yaml` (2026-12-03). Check
+it with a bogus code at `/application/o/token/` and the client's real
+redirect URI: `invalid_grant` means the secret is right, `invalid_client`
+means it is not. For Proxmox, `pveum realm modify homelab --client-key` (the
+script below also does it).
 
 During the initial install, restarting midway through the first migration
 left an incomplete schema and a lifecycle transaction blocking Django DDL.
