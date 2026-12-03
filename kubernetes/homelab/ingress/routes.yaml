@@ -62,6 +62,24 @@ spec:
       services:
         - name: openclaw
           port: 18789
+    # Kokoro TTS (apps/kokoro-tts.yaml) and x-graph's embeddings
+    # (apps/x-graph-embed.yaml): no auth, so LAN and tailnet only, over PQ TLS
+    # instead of plain-HTTP LoadBalancer ports. lan-and-cluster because Gatus's
+    # "lan" checks reach Traefik from the node with an internal address.
+    - kind: Rule
+      match: Host(`kokoro.erikfrankling.duckdns.org`)
+      middlewares:
+        - name: lan-and-cluster
+      services:
+        - name: kokoro-tts
+          port: 8880
+    - kind: Rule
+      match: Host(`x-graph-embed.erikfrankling.duckdns.org`)
+      middlewares:
+        - name: lan-and-cluster
+      services:
+        - name: x-graph-embed
+          port: 8790
     - kind: Rule
       match: (Host(`executor.erikfrankling.duckdns.org`) || Host(`fleet.erikfrankling.duckdns.org`)) && Path(`/login`)
       middlewares:

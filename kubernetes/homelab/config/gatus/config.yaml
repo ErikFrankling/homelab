@@ -351,13 +351,13 @@ endpoints:
   # T3 Code's read-aloud voice while dictation holds the PC's GPU.
   - name: kokoro-tts
     group: lan
-    url: http://192.168.50.100:8880/v1/audio/voices
+    url: https://kokoro.erikfrankling.duckdns.org/v1/audio/voices
     interval: 2m
     conditions:
       - "[STATUS] == 200"
   - name: x-graph-embed
     group: lan
-    url: http://192.168.50.100:8790/health
+    url: https://x-graph-embed.erikfrankling.duckdns.org/health
     interval: 2m
     conditions:
       - "[STATUS] == 200"

@@ -19,7 +19,8 @@ import http from "node:http";
 import crypto from "node:crypto";
 
 const PORT = 8080;
-const T3_PUSH = process.env.T3_PUSH_URL ?? "http://192.168.50.232:3773/api/push/send";
+// Over Traefik (PQ TLS), not plain HTTP to the PC across the LAN.
+const T3_PUSH = process.env.T3_PUSH_URL ?? "https://t3code.erikfrankling.duckdns.org/api/push/send";
 const DISCORD = process.env.DISCORD_WEBHOOK_URL;
 const SOURCES = JSON.parse(process.env.NOTIFY_SOURCES ?? "{}");
 const APP_SCHEME = "t3code-preview";
