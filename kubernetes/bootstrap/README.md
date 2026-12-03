@@ -1,6 +1,9 @@
 # One-time cluster bootstrap
 
-The existing Flux controllers remain cluster infrastructure. This repository
+Flux itself is installed and kept current from `flux-system/`: install it with
+`kubectl apply --server-side -k flux-system`, after which the `flux-system`
+Kustomization in it applies every later version (Renovate updates
+`gotk-components.yaml`, see docs/updates.md). This repository also
 adds one public Git source and one reconciler that is permission-bound to the
 `homelab` namespace.
 

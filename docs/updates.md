@@ -13,6 +13,7 @@ session, then Discord if still firing after 3 h.
 | k8s (Ubuntu 24.04, VM 200) | Ubuntu's unattended-upgrades, security pocket; nvidia packages held (`52-nvidia-no-auto-upgrade`) | ~06:00–07:00 UTC daily |
 | k8s reboot | the same 05:15 window, `qm reboot 200` | only when needed |
 | Cluster images | Renovate (`.github/renovate.json5`, `.github/workflows/renovate.yml`): digest, patch and minor bumps go to main as one grouped commit and Flux applies them; majors (and minors of postgres, redis, opensearch, onyx) open a PR. GitHub Actions versions are not updated (a `GITHUB_TOKEN` cannot push workflow files) | 04:45 UTC daily |
+| Flux controllers (source, kustomize, helm) | Renovate's `flux` manager regenerates `kubernetes/bootstrap/flux-system/gotk-components.yaml` (`flux install --export`) for each Flux release (minor and patch automerge with the image group); the `flux-system` Kustomization (`gotk-sync.yaml`, controllers' own cluster-admin account) applies it. Was v2.8.8 by hand until 2026-12-03, now v2.10.1 | 04:45 UTC daily |
 | Tailscale on Proxmox | apt (above) plus Tailscale's own auto-update (`AutoUpdate.Apply`) | daily |
 | Tailscale on the framework | dotfiles `nixpkgs_unstable` input, moved by the nightly flake update; never held back with nixpkgs | nightly |
 | Tailscale in the Gatus probe | Renovate (image `ghcr.io/tailscale/tailscale`) | daily |

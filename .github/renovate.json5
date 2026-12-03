@@ -9,7 +9,9 @@
   dependencyDashboardTitle: "Renovate: pending image updates",
   // Only the cluster; docker-compose.yml and config/ are the frozen Docker VM.
   // Not github-actions: a GITHUB_TOKEN may not push changes to workflow files.
-  enabledManagers: ["kubernetes"],
+  // flux: regenerates kubernetes/bootstrap/flux-system/gotk-components.yaml
+  // with `flux install --export` when Flux releases; Flux applies it itself.
+  enabledManagers: ["kubernetes", "flux"],
   kubernetes: {
     managerFilePatterns: ["/^kubernetes/.+\\.ya?ml$/"],
   },
@@ -17,6 +19,13 @@
   // for. A broken image shows up in Gatus and the alerts instead.
   ignoreTests: true,
   packageRules: [
+    {
+      // The controller images in gotk-components.yaml move with the flux
+      // manager's regeneration, never one by one.
+      matchManagers: ["kubernetes"],
+      matchFileNames: ["kubernetes/bootstrap/flux-system/**"],
+      enabled: false,
+    },
     {
       matchUpdateTypes: ["digest", "patch", "minor", "pin", "pinDigest"],
       automerge: true,
