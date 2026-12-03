@@ -1,6 +1,7 @@
 # Text embeddings for x-graph (Erik's X/Twitter archive, github.com/ErikFrankling/x-graph, runs on
 # the PC): EmbeddingGemma-300M (Q8_0 GGUF) on llama.cpp's CPU server. OpenAI-style
-# POST /v1/embeddings on the LAN at 192.168.50.100:8790. It lives here instead of on the PC so
+# POST /v1/embeddings at https://x-graph-embed.erikfrankling.duckdns.org (lan-and-cluster
+# route, PQ TLS; ClusterIP x-graph-embed:8790 inside the cluster). It lives here instead of on the PC so
 # bulk embedding never makes Erik's desktop lag; a short search query takes well under a second.
 #
 # The model (333 MB) is downloaded once into the PVC by the init container.
@@ -140,7 +141,6 @@ kind: Service
 metadata:
   name: x-graph-embed
 spec:
-  externalTrafficPolicy: Local
   ports:
     - name: http
       port: 8790
@@ -148,4 +148,4 @@ spec:
       targetPort: http
   selector:
     app.kubernetes.io/name: x-graph-embed
-  type: LoadBalancer
+  type: ClusterIP
