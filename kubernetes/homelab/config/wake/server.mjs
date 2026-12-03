@@ -108,7 +108,8 @@ async function spotifyState() {
       st.attributes.volume_steps = json.volume_steps;
     }
   } catch (e) {
-    st.attributes.problem = `unreachable (${e.cause?.code ?? e.message})`;
+    if (/HTTP 503/.test(e.message)) st.attributes.problem = 'not signed in to Spotify yet (waiting for the spotify.com/pair code)';
+    else st.attributes.problem = `unreachable (${e.cause?.code ?? e.message})`;
   }
   if (SPOTIFY_URL) known.states.set(SPOTIFY_ID, st);
   return st;
@@ -140,6 +141,7 @@ async function refresh() {
   try {
     const [states, services] = await Promise.all([ha("/api/states"), ha("/api/services")]);
     const notify = services.find((s) => s.domain === "notify")?.services ?? {};
+    const sp = SPOTIFY_URL ? await spotifyState() : null; // before the swap, so the page never sees it missing
     known = {
       states: new Map(states.map((s) => [s.entity_id, s])),
       phone: Object.keys(notify).find((n) => n.startsWith("mobile_app_")) ?? null,
@@ -147,7 +149,7 @@ async function refresh() {
       at: Date.now(),
       error: null,
     };
-    if (SPOTIFY_URL) await spotifyState();
+    if (sp) known.states.set(SPOTIFY_ID, sp);
   } catch (e) {
     known = { ...known, ok: false, at: Date.now(), error: e.message };
     console.error(`Home Assistant: ${e.message}`);
