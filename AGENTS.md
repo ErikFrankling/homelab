@@ -39,9 +39,11 @@ separate application password screen. Use shared login or no login.
 - This repository is **public**: `https://github.com/ErikFrankling/homelab`.
   Plaintext credentials, kubeconfigs, VPN material, certificates, and application
   secrets must never be committed.
-- Kubernetes secrets are encrypted with SOPS/age. The age identity is kept
-  outside Git at `/home/erikf/.config/sops/age/homelab-k3s.agekey` and installed
-  as `homelab/sops-age`. Only the age recipient is public in `.sops.yaml`.
+- Kubernetes secrets are encrypted with SOPS/age to a **post-quantum** recipient
+  (`age1pq`, hybrid ML-KEM-768, since 2026-12-03). The identity is kept outside
+  Git at `/home/erikf/.config/sops/age/homelab-k3s-pq.agekey` (also in
+  `keys.txt` there) and installed as `homelab/sops-age`. Never add an X25519
+  (`age1...` without `pq`) recipient: it makes the file as weak as X25519. Only the age recipient is public in `.sops.yaml`.
 - Avoid committing secrets. Live env files are under `/home/debian/.secrets` on the Docker VM and should stay out of git.
 
 ## Current Deployment State

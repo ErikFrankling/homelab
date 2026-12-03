@@ -14,7 +14,7 @@ Apply in this order:
 
    ```bash
    kubectl -n homelab create secret generic sops-age \
-     --from-file=age.agekey=/secure/path/homelab-k3s.agekey
+     --from-file=age.agekey=/secure/path/homelab-k3s-pq.agekey   # post-quantum age1pq identity
    ```
 
 3. Decrypt and apply `traefik/duckdns-secret.enc.yaml` manually, then apply
