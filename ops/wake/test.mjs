@@ -19,6 +19,7 @@ const ha = {
   spotifyWorks: true,
   pages: [],
   calls: [],
+  librespot: { loggedIn: false, stopped: true, paused: false, uri: null, volume: 20, repeat: false, calls: [] },
   states: {
     "media_player.bedroom": { entity_id: "media_player.bedroom", state: "idle", attributes: { friendly_name: "Bedroom", volume_level: 0.1, is_volume_muted: false } },
     "light.bedroom": { entity_id: "light.bedroom", state: "off", attributes: { friendly_name: "Bedroom light", supported_color_modes: ["color_temp", "xy"] } },
@@ -29,6 +30,19 @@ const haServer = createServer(async (req, res) => {
   let raw = "";
   for await (const c of req) raw += c;
   const json = (b) => (res.writeHead(200, { "Content-Type": "application/json" }), res.end(JSON.stringify(b)));
+  // Fake go-librespot on the PC (the JBL): /librespot/...
+  if (req.url.startsWith("/librespot/")) {
+    const sp = ha.librespot;
+    const path = req.url.slice(10);
+    const data = JSON.parse(raw || "{}");
+    sp.calls.push({ path, data, at: Date.now() });
+    if (path === "/status") return sp.loggedIn ? json({ username: "erik", stopped: sp.stopped, paused: sp.paused, track: sp.uri ? { uri: sp.uri } : null, volume: sp.volume, volume_steps: 100, repeat_track: sp.repeat }) : res.writeHead(204).end();
+    if (path === "/player/play") Object.assign(sp, { uri: data.uri, stopped: false, paused: false, repeat: false });
+    if (path === "/player/repeat_track") sp.repeat = data.repeat_track;
+    if (path === "/player/volume") sp.volume = data.volume;
+    if (path === "/player/pause") sp.paused = true;
+    return res.writeHead(200).end();
+  }
   // Fake incident.io alert source.
   if (req.url === "/incident") {
     if (req.headers.authorization !== "Bearer inc-token") return res.writeHead(401).end("{}");
@@ -63,7 +77,7 @@ const BASE = `http://127.0.0.1:${PORT}`;
 let proc;
 async function startServer() {
   proc = spawn(process.execPath, [SERVER], {
-    env: { ...process.env, PORT: String(PORT), DATA_FILE: DATA, HA_URL, HA_TOKEN: "test-token", BEEP_URL: BEEP, MINUTE_MS: "1500", TICK_MS: "200", SONG_START_MS: "1000", NOTIFY_AUTHORIZATION: "", INCIDENT_IO_URL: `${HA_URL}/incident`, INCIDENT_IO_TOKEN: "inc-token", PAGE_EVERY_MS: "2500", TZ: "Europe/Stockholm" },
+    env: { ...process.env, PORT: String(PORT), DATA_FILE: DATA, HA_URL, HA_TOKEN: "test-token", BEEP_URL: BEEP, MINUTE_MS: "1500", TICK_MS: "200", SONG_START_MS: "1000", NOTIFY_AUTHORIZATION: "", INCIDENT_IO_URL: `${HA_URL}/incident`, INCIDENT_IO_TOKEN: "inc-token", SPOTIFY_SPEAKER_URL: `${HA_URL}/librespot`, PAGE_EVERY_MS: "2500", TZ: "Europe/Stockholm" },
     stdio: ["ignore", "pipe", "pipe"],
   });
   proc.stdout.on("data", (d) => process.env.VERBOSE && process.stdout.write(`  [server] ${d}`));
@@ -105,18 +119,25 @@ const phase = async () => (await state()).run?.phase ?? "idle";
 try {
   await startServer();
   let s = await state();
+  let r;
   check(s.readiness.problems.includes("no speaker chosen"), "readiness: no speaker chosen before setup");
   check(s.phone === "mobile_app_pixel", "the phone's notify service is found by itself");
+  check(s.devices.speakers.some((d) => d.id === "spotify.jbl"), "the PC speaker is listed with the speakers");
+  r = await post("/api/settings", { speakers: ["spotify.jbl"] });
+  check(r.status === 200 && r.body.readiness.problems.some((p) => /JBL.*not signed in to Spotify/.test(p)), "readiness: the PC speaker must be signed in to Spotify once");
+  ha.librespot.loggedIn = true;
 
   // A real alarm, set to go off now.
   const now = new Date();
   const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-  let r = await post("/api/settings", { speakers: ["media_player.bedroom"], lights: ["light.bedroom", "light.ceiling"], checkinMinutes: 2, checkins: 2, answerMinutes: 2, volume: 100, time: hhmm, enabled: true, song: SONG });
+  r = await post("/api/settings", { speakers: ["media_player.bedroom", "spotify.jbl"], lights: ["light.bedroom", "light.ceiling"], checkinMinutes: 2, checkins: 2, answerMinutes: 2, volume: 100, time: hhmm, enabled: true, song: SONG });
   check(r.status === 200, "settings saved");
   check(r.body.run?.phase === "ringing", "the alarm rings at the wake time");
   await until(() => called("media_player", "play_media", (d) => d.media_content_id === SONG), "the song plays on the speaker");
   check(called("media_player", "volume_set", (d) => d.volume_level === 1), "at full volume");
   check(called("media_player", "repeat_set", (d) => d.repeat === "one"), "on repeat");
+  const sp = ha.librespot;
+  await until(() => sp.uri === "spotify:track:0nrRP2bk19rLc0orkWPQk2" && sp.repeat && sp.volume === 100 && !sp.paused, "the JBL on the PC plays the song on repeat at full volume");
   await until(() => called("notify", "mobile_app_pixel", (d) => d.data?.media_stream === "alarm_stream_max"), "the phone speaks the sum at max alarm volume");
   check(called("notify", "mobile_app_pixel", (d) => d.data?.channel === "alarm_stream" && /What is \d+ × \d+ \+ \d+/.test(d.message)), "the phone shows the sum on the alarm channel");
   await until(() => called("light", "turn_on", (d) => d.rgb_color?.[0] === 255 && d.entity_id.join() === "light.bedroom") && called("light", "turn_off"), "the colour light blinks red");
@@ -140,6 +161,10 @@ try {
   t = Date.now();
   ha.states["media_player.bedroom"].state = "paused";
   await until(() => called("media_player", "play_media", (d) => d.media_content_id === SONG, t), "paused song starts again", 4000);
+  t = Date.now();
+  sp.paused = true;
+  sp.volume = 10;
+  await until(() => sp.calls.some((c) => c.at >= t && c.path === "/player/play") && sp.volume === 100 && sp.repeat, "the JBL paused and turned down: playing again at full volume, on repeat", 4000);
 
   // Wrong answer: still ringing, with a new sum.
   r = await post("/api/answer", { answer: String(expected() + 1) });
@@ -152,6 +177,7 @@ try {
   await until(() => called("media_player", "media_stop", () => true, t), "the speaker stops");
   check(called("light", "turn_on", (d) => d.color_temp_kelvin === 5000, t) || (await until(() => called("light", "turn_on", (d) => d.color_temp_kelvin === 5000, t), "lights steady")), "the lights go steady white");
   check(called("notify", "mobile_app_pixel", (d) => d.message === "clear_notification", t), "the phone notification is cleared");
+  await until(() => ha.librespot.paused, "the JBL stops once answered");
   await until(() => { const fired = ha.pages.filter((p) => p.status === "firing").map((p) => p.deduplication_key); const resolved = new Set(ha.pages.filter((p) => p.status === "resolved").map((p) => p.deduplication_key)); return fired.length > 0 && fired.every((k) => resolved.has(k)); }, "every incident.io page is resolved");
   check((await post("/api/settings", { enabled: false })).status === 409, "can't switch off while awake between check-ins");
   check((await post("/api/emergency-off", { phrase: "off" })).status === 409 && (await phase()) === "awake", "the emergency off needs the phrase");

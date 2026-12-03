@@ -65,6 +65,19 @@ Choose speakers and lights on the page; it lists the `media_player.*` and
 
 Spotify share links need Spotify linked in the Sonos app (Premium).
 
+**JBL on the PC** (`spotify.jbl`, "JBL (PC, Spotify)"; Erik, 2026-12-03: "It's a
+bluetooth JBL speaker"): the JBL Clip 3 is connected to the PC over Bluetooth,
+and go-librespot there is a Spotify Connect speaker named "Wake alarm" with an
+HTTP API (`SPOTIFY_SPEAKER_URL`, :3678, firewalled to the k3s node). This
+server plays the song on it, sets repeat and full volume, and restarts it when
+paused or turned down. It can only play Spotify (Premium), so it has no beep
+fallback. It signs in once when "Wake alarm" is picked as the speaker in the
+Spotify app; until then readiness says so. The PC keeps the JBL connected and
+plays it a 25 Hz tone at -30 dB without a break, because the Clip 3 switches
+itself off after 10-20 minutes of silence (dotfiles repo,
+`modules/home-manager/wake-speaker.nix`). A JBL switched off or out of battery
+stays silent until its power button is pressed.
+
 ## Testing
 
 `node ops/wake/test.mjs` runs the server against a fake Home Assistant with

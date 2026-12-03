@@ -54,11 +54,81 @@ async function ha(path, body) {
 }
 // A device call that fails must never stop the alarm loop.
 async function call(domain, service, data) {
+  if (domain === "media_player" && SPOTIFY_URL) {
+    const ids = [data?.entity_id].flat();
+    if (ids.some(isSpotify)) {
+      const rest = ids.filter((id) => !isSpotify(id));
+      const ok = await spotifyCall(service, data);
+      return rest.length ? (await call(domain, service, { ...data, entity_id: rest })) && ok : ok;
+    }
+  }
   try {
     await ha(`/api/services/${domain}/${service}`, data);
     return true;
   } catch (e) {
     console.error(`${domain}.${service}: ${e.message}`);
+    return false;
+  }
+}
+
+// --- Spotify Connect speaker on the PC (go-librespot) ----------------------
+// Erik's JBL Clip 3 hangs off the PC over Bluetooth (dotfiles repo,
+// modules/home-manager/wake-speaker.nix). go-librespot there is a Spotify
+// Connect speaker with an HTTP API; it shows up here as "spotify.jbl" next to
+// Home Assistant's media players. It can only play Spotify, so it has no beep
+// fallback: it keeps retrying the song.
+const SPOTIFY_URL = (process.env.SPOTIFY_SPEAKER_URL || "").replace(/\/$/, "");
+const SPOTIFY_ID = "spotify.jbl";
+const SPOTIFY_NAME = "JBL (PC, Spotify)";
+const isSpotify = (id) => id === SPOTIFY_ID;
+
+async function librespot(path, body) {
+  const res = await fetch(SPOTIFY_URL + path, {
+    method: body === undefined ? "GET" : "POST",
+    headers: { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(10e3),
+  });
+  if (!res.ok) throw new Error(`${path}: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
+  const text = await res.text();
+  return { status: res.status, json: text ? JSON.parse(text) : null };
+}
+
+// A Home Assistant-like state, so readiness and the page treat it the same.
+async function spotifyState() {
+  const st = { entity_id: SPOTIFY_ID, state: "unavailable", attributes: { friendly_name: SPOTIFY_NAME } };
+  try {
+    const { status, json } = await librespot("/status");
+    if (status === 204 || !json?.username) {
+      st.attributes.problem = 'not signed in to Spotify: pick "Wake alarm" as the speaker in the Spotify app once';
+    } else {
+      st.state = !json.stopped && !json.paused && json.track ? "playing" : "idle";
+      st.attributes.volume_level = json.volume_steps ? json.volume / json.volume_steps : 0;
+      st.attributes.repeat = json.repeat_track ? "one" : "off";
+      st.attributes.volume_steps = json.volume_steps;
+    }
+  } catch (e) {
+    st.attributes.problem = `unreachable (${e.cause?.code ?? e.message})`;
+  }
+  if (SPOTIFY_URL) known.states.set(SPOTIFY_ID, st);
+  return st;
+}
+
+const spotifyUri = (link) => {
+  const m = /open\.spotify\.com\/(?:intl-[a-z]+\/)?(track|album|playlist)\/([A-Za-z0-9]+)/.exec(link);
+  return m ? `spotify:${m[1]}:${m[2]}` : link;
+};
+
+async function spotifyCall(service, data) {
+  try {
+    const steps = known.states.get(SPOTIFY_ID)?.attributes?.volume_steps || 100;
+    if (service === "play_media") await librespot("/player/play", { uri: spotifyUri(data.media_content_id) });
+    else if (service === "repeat_set") await librespot("/player/repeat_track", { repeat_track: data.repeat === "one" });
+    else if (service === "volume_set") await librespot("/player/volume", { volume: Math.round(data.volume_level * steps) });
+    else if (service === "media_stop") await librespot("/player/pause", {});
+    return true; // turn_on and volume_mute mean nothing to it
+  } catch (e) {
+    console.error(`spotify ${service}: ${e.message}`);
     return false;
   }
 }
@@ -77,12 +147,14 @@ async function refresh() {
       at: Date.now(),
       error: null,
     };
+    if (SPOTIFY_URL) await spotifyState();
   } catch (e) {
     known = { ...known, ok: false, at: Date.now(), error: e.message };
     console.error(`Home Assistant: ${e.message}`);
   }
 }
 async function entityState(id) {
+  if (isSpotify(id)) return spotifyState();
   try {
     const s = await ha(`/api/states/${id}`);
     known.states.set(id, s);
@@ -100,7 +172,9 @@ function readiness() {
   if (!s.speakers.length) problems.push("no speaker chosen");
   for (const id of [...s.speakers, ...s.lights]) {
     const st = known.states.get(id);
-    if (known.ok && (!st || st.state === "unavailable")) problems.push(`${st?.attributes?.friendly_name ?? id} is offline`);
+    const name = st?.attributes?.friendly_name ?? id;
+    const offline = isSpotify(id) ? !st || st.state === "unavailable" : known.ok && (!st || st.state === "unavailable");
+    if (offline) problems.push(st?.attributes?.problem ? `${name}: ${st.attributes.problem}` : `${name} is offline`);
   }
   if (known.ok && !known.phone) problems.push("the Home Assistant phone app is not connected");
   if (!INCIDENT_URL || !INCIDENT_TOKEN) problems.push("incident.io paging is not configured");
@@ -118,7 +192,7 @@ let lastPhase = null;
 
 async function startPlaying(id, volume, now) {
   const t = speakers.get(id) ?? { songFailed: false };
-  const useSong = state.settings.song && !t.songFailed;
+  const useSong = state.settings.song && (!t.songFailed || isSpotify(id));
   await call("media_player", "turn_on", { entity_id: id });
   await call("media_player", "volume_mute", { entity_id: id, is_volume_muted: false });
   await call("media_player", "volume_set", { entity_id: id, volume_level: volume });
@@ -141,10 +215,11 @@ async function keepPlaying(id, volume, now) {
     const level = Number(st.attributes.volume_level ?? 0);
     if (level < volume - 0.02) await call("media_player", "volume_set", { entity_id: id, volume_level: volume });
     if (st.attributes.is_volume_muted) await call("media_player", "volume_mute", { entity_id: id, is_volume_muted: false });
+    if (st.attributes.repeat && st.attributes.repeat !== "one") await call("media_player", "repeat_set", { entity_id: id, repeat: "one" });
     return;
   }
   if (t && now - t.startedAt < SONG_START_MS) return; // still starting
-  if (t && t.song && !t.played) {
+  if (t && t.song && !t.played && !isSpotify(id)) { // a Spotify-only speaker has no beep: it retries the song
     t.songFailed = true; // Spotify never started: the beep from now on
     log(`The song did not start on ${st.attributes.friendly_name ?? id}: playing the beep alarm`);
   }
@@ -345,7 +420,7 @@ function view() {
     locked: L.locked(state, now),
     readiness: readiness(),
     phone: known.phone,
-    devices: { speakers: list("media_player."), lights: list("light.") },
+    devices: { speakers: [...list("media_player."), ...list("spotify.")], lights: list("light.") },
     history: state.history.slice(-25).reverse().map((h) => ({ ...h, time: hhmm(h.at) })),
   };
 }

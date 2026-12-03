@@ -178,8 +178,9 @@ export function cleanSettings(current, input) {
   }
   for (const k of ["speakers", "lights"]) {
     if (input[k] === undefined) continue;
-    const prefix = k === "speakers" ? "media_player." : "light.";
-    if (!Array.isArray(input[k]) || !input[k].every((e) => typeof e === "string" && e.startsWith(prefix))) throw new Error(`${k} must be ${prefix}* entity ids`);
+    // spotify.jbl: the JBL on the PC through go-librespot (server.mjs)
+    const prefixes = k === "speakers" ? ["media_player.", "spotify."] : ["light."];
+    if (!Array.isArray(input[k]) || !input[k].every((e) => typeof e === "string" && prefixes.some((p) => e.startsWith(p)))) throw new Error(`${k} must be ${prefixes.join(" or ")}* entity ids`);
     s[k] = [...new Set(input[k])];
   }
   return s;
