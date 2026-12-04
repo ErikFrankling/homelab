@@ -67,8 +67,11 @@ Spotify share links need Spotify linked in the Sonos app (Premium).
 
 **JBL on the PC, now** (2026-12-04): `media_player.wake_jbl`, MPD on the PC playing
 on the JBL, added to Home Assistant with its MPD integration. It plays the sound
-link from the settings (an audio file; empty = `alarm.mp3`), so it needs no
-Spotify. The go-librespot speaker below signed in but Spotify refused every
+from the settings, so it needs no Spotify: a plain file name (`wake-me-up.mp3`,
+Erik's own copy of the song) is a file in the PC's `~/.local/share/wake-alarm`,
+which stays on the PC (MPD's music folder, indexed on its own); a link is any
+audio file; empty = `alarm.mp3`. Other speakers cannot play a file name and
+fall back to the beep. The go-librespot speaker below signed in but Spotify refused every
 track ("refused the audio key", code 1: no Premium or third-party players
 blocked), so it is off.
 
