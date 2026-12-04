@@ -225,6 +225,10 @@ try {
   check(s.run === null && s.history.some((h) => /Good morning/.test(h.text)), "all check-ins answered: the alarm is over");
   check(s.readiness.ready, "readiness: ready with speaker, light and phone");
   check(s.next?.text.startsWith("tomorrow"), `next alarm tomorrow (${s.next?.text})`);
+  r = await post("/api/settings", { song: "wake-me-up.mp3" });
+  check(r.status === 200 && r.body.settings.song === "wake-me-up.mp3", "the sound can be a file in the PC's alarm folder");
+  check((await post("/api/settings", { song: "../etc/passwd" })).status === 400, "a path outside the alarm folder is refused");
+  await post("/api/settings", { song: SONG });
 
   // Light pattern and colours from the page, tried with the preview.
   check((await post("/api/lights/preview", { lightColors: ["red"] })).status === 400, "a bad colour is refused");

@@ -141,7 +141,7 @@ function settingsCard(d) {
       <div class="row"><span>Number of check-ins</span><input type="number" name="checkins" min="1" max="12" value="${s.checkins}"></div>
       <div class="row"><span>Minutes to answer a check-in</span><input type="number" name="answerMinutes" min="1" max="15" value="${s.answerMinutes}"></div>
       <div class="row"><span>Volume %</span><input type="number" name="volume" min="10" max="100" value="${s.volume}"></div>
-      <div class="row stack"><span>Sound (link to an audio file; empty = the alarm beep)</span><input type="url" name="song" value="${esc(s.song)}" placeholder="https://.../alarm.mp3"></div>
+      <div class="row stack"><span>Sound (a file in the PC's alarm folder like wake-me-up.mp3, or a link to an audio file; empty = the alarm beep)</span><input type="text" name="song" value="${esc(s.song)}" placeholder="wake-me-up.mp3"></div>
       <div class="row stack"><span>Speakers</span>${box("speakers", d.devices.speakers, s.speakers)}</div>
       <div class="row stack"><span>Lights</span>${box("lights", d.devices.lights, s.lights)}</div>
       ${lightControls(d)}

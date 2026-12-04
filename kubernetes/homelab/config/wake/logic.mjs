@@ -204,7 +204,10 @@ export function cleanSettings(current, input) {
   }
   if (input.song !== undefined) {
     const song = String(input.song).trim();
-    if (song && !/^https?:\/\//.test(song) && !/^spotify:/.test(song)) throw new Error("the sound must be a link (an audio file or Spotify) or empty");
+    // A plain file name is a file in the PC's alarm folder, which its MPD
+    // (media_player.wake_jbl) plays: songs stay on the PC, off the network.
+    const file = /^[\w][\w .()-]*\.(mp3|m4a|opus|ogg|flac|wav)$/i.test(song);
+    if (song && !file && !/^https?:\/\//.test(song) && !/^spotify:/.test(song)) throw new Error("the sound must be a file name in the PC's alarm folder, a link, or empty");
     s.song = song;
   }
   for (const k of ["speakers", "lights"]) {
