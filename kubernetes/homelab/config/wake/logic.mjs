@@ -72,7 +72,9 @@ export function locked(state, now) {
 
 export function newQuestion(rand = Math.random) {
   const r = (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1));
-  return { a: r(6, 9), b: r(13, 29), c: r(11, 59) };
+  // Small enough to do in the head half-asleep (Erik, 2026-12-04: "a bit too
+  // big"), still not guessable: like 7 × 12 + 19, answers from 23 to 133.
+  return { a: r(3, 9), b: r(4, 12), c: r(11, 25) };
 }
 export const questionText = (q) => `${q.a} × ${q.b} + ${q.c}`;
 export const expected = (q) => q.a * q.b + q.c;
