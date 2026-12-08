@@ -42,12 +42,13 @@ the sums is the cluster itself (scaling the deployment down, editing the
 state file), deliberately out of reach from bed.
 
 **Emergency off** (for a meeting; Erik, 2026-12-03: "a way to actually
-guarantee it will be quiet"): a button on the page once the first ring is
-answered, during the quiet wait or a check-in, never while it rings. It asks
-for the phrase "I am up", ends the day's run, quiets the devices and resolves
-the incident.io pages, so nothing more sounds that day. Ringing again after a
-missed check-in takes one sum first. For a meeting you know about, switch the
-alarm off or move it in Settings the evening before.
+guarantee it will be quiet"): a button on the page (with an inline `"I am up"`
+confirmation box, no browser `prompt()`) once the first ring has been answered
+on the PC — staying available during the quiet wait, check-ins, and even if a
+later check-in is missed while away from the PC. It ends the day's run, quiets
+the devices and resolves the incident.io pages, so nothing more sounds that
+day. For a meeting you know about, switch the alarm off or move it in Settings
+the evening before.
 
 **Test** (on the page): the whole flow, incident.io page included (titled
 "TEST:"), at 30% volume with 1-minute check-ins, 2 of them, 1 minute to

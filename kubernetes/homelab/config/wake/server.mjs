@@ -556,6 +556,7 @@ function view(isDesktop = false) {
       question: (run.phase === "ringing" || run.phase === "checkin") && (!DESKTOP_TOKEN || isDesktop) ? L.questionText(run.question) : null,
       done: run.done,
       checkins: rs.checkins,
+      canEmergencyOff: L.canEmergencyOff(state),
       nextCheckinAt: run.nextCheckinAt,
       deadlineAt: run.deadlineAt,
       startedAt: run.startedAt,

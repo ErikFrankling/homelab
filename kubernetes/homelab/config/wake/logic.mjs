@@ -90,7 +90,7 @@ function log(state, now, text) {
 }
 
 export function start(state, now, { test = false, rand } = {}) {
-  state.run = { test, phase: "ringing", startedAt: now.toISOString(), question: newQuestion(rand), done: 0, nextCheckinAt: null, deadlineAt: null, ringSince: now.toISOString() };
+  state.run = { test, phase: "ringing", startedAt: now.toISOString(), question: newQuestion(rand), done: 0, answeredOnce: false, nextCheckinAt: null, deadlineAt: null, ringSince: now.toISOString() };
   if (!test) state.lastStartDay = dayKey(now);
   log(state, now, test ? "Test started" : "Alarm started");
 }
@@ -138,6 +138,7 @@ export function answer(state, now, value, { minuteMs = 60e3, rand } = {}) {
     return "wrong";
   }
   const rs = runSettings(state);
+  run.answeredOnce = true;
   if (run.phase === "checkin") run.done += 1;
   if (run.done >= rs.checkins) {
     log(state, now, run.test ? "Test finished" : "Good morning: all check-ins done");
@@ -154,11 +155,21 @@ export function answer(state, now, value, { minuteMs = 60e3, rand } = {}) {
 
 export const EMERGENCY_PHRASE = "I am up";
 
+// Emergency off is allowed for a real run once the first ring has been answered
+// on the PC — including during check-ins or if a later check-in was missed while
+// away from the PC.
+export function canEmergencyOff(state) {
+  const run = state.run;
+  if (!run || run.test) return false;
+  if (run.phase !== "ringing" || run.answeredOnce || run.done > 0) return true;
+  return (state.history || []).some((h) => h.at >= run.startedAt && /^Answered: awake/.test(h.text));
+}
+
 // Returns null when it ended the run, else why not.
 export function emergencyOff(state, now, phrase) {
   const run = state.run;
   if (!run || run.test) return "no alarm is running";
-  if (run.phase === "ringing") return "it is ringing: answer the sum first";
+  if (!canEmergencyOff(state)) return "it is ringing: answer the first sum on your PC first";
   if (String(phrase ?? "").trim().toLowerCase() !== EMERGENCY_PHRASE.toLowerCase()) return `type "${EMERGENCY_PHRASE}" to confirm`;
   log(state, now, `Emergency off after ${run.done} of ${runSettings(state).checkins} check-ins`);
   state.run = null;

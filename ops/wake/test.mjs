@@ -292,6 +292,11 @@ try {
   L.start(st, at); L.answer(st, at, String(L.expected(st.run.question)));
   L.tick(st, new Date(at.getTime() + 11 * 60e3));
   check(st.run.phase === "checkin" && L.emergencyOff(st, at, "I am up") === null && st.run === null, "logic: ends it during a check-in too");
+  // Once the first ring has been answered on PC, emergency off stays allowed even if a later check-in is missed while away from PC.
+  L.start(st, at); L.answer(st, at, String(L.expected(st.run.question)));
+  L.tick(st, new Date(at.getTime() + 11 * 60e3));
+  L.tick(st, new Date(at.getTime() + 15 * 60e3));
+  check(st.run.phase === "ringing" && L.canEmergencyOff(st) && L.emergencyOff(st, at, "I am up") === null && st.run === null, "logic: emergency off still works after a missed check-in once answered on PC");
 } catch (e) {
   check(false, e.stack);
 } finally {
