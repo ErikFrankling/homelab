@@ -79,14 +79,13 @@ The value is stored in the auth file on the PVC. Set it in the panel's edit dial
   `gemini-4-hydrogen-xhigh`, `gemini-4-argon-high`, `gemini-4-carbon-high`,
   `gemini-3.8-flash-high`, `gemini-3-flash`, ...).
 - **Aliases for Google's agent**: `agy` strips the effort suffix and sends the
-  bare name (`gemini-4-neon` plus a thinking level). The login's auth file
-  (`/data/auths/antigravity-erik.frankling@gmail.com.json`) therefore has
-  per-login `model_aliases` with `fork: true` (both names work):
-  `gemini-4-neon`, `gemini-4-hydrogen` (-xhigh), `gemini-4-argon`,
-  `gemini-4-carbon`, `gemini-3.8-flash` (-high). They live on the PVC, not in the
-  secret. A new sign-in rewrites the file: re-add them (download the file with
-  `GET /v0/management/auth-files/download?name=...`, set `model_aliases`, upload
-  with `POST /v0/management/auth-files?name=...`; never print the file).
+  bare name (`gemini-4-neon` plus a thinking level). Provider-wide
+  `oauth.model-alias.antigravity` in `secrets/cliproxy.enc.yaml` defines those
+  bare aliases with `fork: true` (both names work): `gemini-4-neon`,
+  `gemini-4-hydrogen` (-xhigh), `gemini-4-argon`, `gemini-4-carbon`,
+  `gemini-3.8-flash` (-high). Every Antigravity login added to the hub inherits
+  them automatically (no per-account auth-file edits needed). To update live
+  without a pod restart, `PUT /v8/management/config/oauth/model-alias`.
 - **Clients**: dotfiles `modules/home-manager/cliproxy` installs an `agy` wrapper
   that runs Google's agent in its LLM gateway mode against this hub
   (`AGY_LLM_GATEWAY_URL`, the client key, wire protocol `genai`, a Gemini-only
