@@ -80,6 +80,11 @@ spec:
                 secretKeyRef:
                   name: wake-secrets
                   key: incident-io-token
+            - name: DESKTOP_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: wake-secrets
+                  key: desktop-token
           ports:
             - containerPort: 8080
               name: http

@@ -6,6 +6,7 @@
 // State is one JSON file on the PVC, so a restart in the middle of a run
 // carries on ringing. There is deliberately no endpoint that ends a real run.
 import { createServer } from "node:http";
+import { timingSafeEqual } from "node:crypto";
 import { readFileSync, writeFileSync, renameSync, existsSync } from "node:fs";
 import * as L from "./logic.mjs";
 
@@ -27,8 +28,19 @@ const READINESS_AT = process.env.READINESS_AT || "22:30";
 // Erik's phone like an incident, through Do Not Disturb.
 const INCIDENT_URL = process.env.INCIDENT_IO_URL || "";
 const INCIDENT_TOKEN = process.env.INCIDENT_IO_TOKEN || "";
+const DESKTOP_TOKEN = process.env.DESKTOP_TOKEN || "";
 const PAGE_EVERY_MS = Number(process.env.PAGE_EVERY_MS || 5 * 60e3);
 const PAGE = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+
+function hasDesktopToken(req) {
+  if (!DESKTOP_TOKEN) return true;
+  const header = req.headers["x-wake-desktop-token"];
+  const auth = req.headers.authorization;
+  const raw = typeof header === "string" ? header : typeof auth === "string" && auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  const a = Buffer.from(raw);
+  const b = Buffer.from(DESKTOP_TOKEN);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 let state = { settings: { ...L.DEFAULT_SETTINGS }, run: null, history: [] };
 if (existsSync(DATA)) {
@@ -370,7 +382,13 @@ async function incident(status, key, title) {
     const res = await fetch(INCIDENT_URL, {
       method: "POST",
       headers: { Authorization: `Bearer ${INCIDENT_TOKEN}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ title, description: `Answer the sum at ${SITE} to stop it.`, deduplication_key: key, status, source_url: SITE }),
+      body: JSON.stringify({
+        title,
+        description: DESKTOP_TOKEN ? `Get out of bed and solve the sum in the Wake-up desktop app on your PC. (${SITE})` : `Answer the sum at ${SITE} to stop it.`,
+        deduplication_key: key,
+        status,
+        source_url: SITE,
+      }),
       signal: AbortSignal.timeout(10e3),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
@@ -413,13 +431,15 @@ async function ringPhone(now, soft) {
   const prefix = run.test ? "TEST: " : "";
   await call("notify", known.phone, {
     title: prefix + (soft ? "Check-in: are you up?" : "Wake up!"),
-    message: `What is ${q}? Tap to answer.`,
+    message: DESKTOP_TOKEN ? "Get out of bed and solve the sum in the Wake-up app on your PC." : `What is ${q}? Tap to answer.`,
     data: { tag: "wake", channel: "alarm_stream", priority: "high", ttl: 0, persistent: true, sticky: "true", clickAction: SITE },
   });
   await call("notify", known.phone, {
     message: "TTS",
     data: {
-      tts_text: `${run.test ? "Test. " : ""}${soft ? "Check in." : "Wake up Erik!"} What is ${q.replace("×", "times")}?`,
+      tts_text: DESKTOP_TOKEN
+        ? `${run.test ? "Test. " : ""}${soft ? "Check in. Walk to your PC to answer." : "Wake up Erik! Get out of bed and walk to your PC."}`
+        : `${run.test ? "Test. " : ""}${soft ? "Check in." : "Wake up Erik!"} What is ${q.replace("×", "times")}?`,
       media_stream: run.test ? "alarm_stream" : "alarm_stream_max",
       ttl: 0,
       priority: "high",
@@ -510,7 +530,7 @@ async function loop() {
 
 const hhmm = (d) => (d ? new Date(d).toTimeString().slice(0, 5) : null);
 
-function view() {
+function view(isDesktop = false) {
   const now = new Date();
   const run = state.run;
   const rs = L.runSettings(state);
@@ -522,6 +542,7 @@ function view() {
       .sort((a, b) => a.name.localeCompare(b.name));
   return {
     now: now.toISOString(),
+    desktopOnly: Boolean(DESKTOP_TOKEN),
     settings: state.settings,
     lightPatterns: L.LIGHT_PATTERNS,
     lightsNow: (() => {
@@ -532,7 +553,7 @@ function view() {
     run: run && {
       test: run.test,
       phase: run.phase,
-      question: run.phase === "ringing" || run.phase === "checkin" ? L.questionText(run.question) : null,
+      question: (run.phase === "ringing" || run.phase === "checkin") && (!DESKTOP_TOKEN || isDesktop) ? L.questionText(run.question) : null,
       done: run.done,
       checkins: rs.checkins,
       nextCheckinAt: run.nextCheckinAt,
@@ -567,18 +588,20 @@ createServer(async (req, res) => {
   try {
     if (req.method === "GET" && url.pathname === "/healthz") return send(res, 200, "ok", "text/plain");
     if (req.method === "GET" && url.pathname === "/") {
-      const json = JSON.stringify(view()).replace(/</g, "\\u003c");
+      const json = JSON.stringify(view(false)).replace(/</g, "\\u003c");
       return send(res, 200, PAGE.replace("<!--DATA-->", `<script>window.__DATA__=${json}</script>`), "text/html; charset=utf-8");
     }
-    if (req.method === "GET" && url.pathname === "/api/state") return send(res, 200, view());
+    const isDesktop = hasDesktopToken(req);
+    if (req.method === "GET" && url.pathname === "/api/state") return send(res, 200, view(isDesktop));
     if (req.method !== "POST") return send(res, 404, { error: "not found" });
     const input = await body(req);
     const now = new Date();
     if (url.pathname === "/api/answer") {
+      if (!isDesktop) return send(res, 403, { error: "Get out of bed: solve the sum in the Wake-up desktop app on your PC." });
       const result = L.answer(state, now, input.answer, { minuteMs: MINUTE_MS });
       save();
       loop();
-      return send(res, 200, { result, state: view() });
+      return send(res, 200, { result, state: view(true) });
     }
     if (url.pathname === "/api/settings") {
       const why = L.locked(state, now);
@@ -590,7 +613,7 @@ createServer(async (req, res) => {
       }
       L.tick(state, now, { minuteMs: MINUTE_MS }); // a time set to now starts at once
       log("Settings changed");
-      return send(res, 200, view());
+      return send(res, 200, view(isDesktop));
     }
     if (url.pathname === "/api/test") {
       const why = L.locked(state, now);
@@ -598,7 +621,7 @@ createServer(async (req, res) => {
       L.start(state, now, { test: true });
       save();
       loop();
-      return send(res, 200, view());
+      return send(res, 200, view(isDesktop));
     }
     // Everyday light: on/off, brightness and warmth for all the lights at once.
     if (url.pathname === "/api/lights") {
@@ -619,7 +642,7 @@ createServer(async (req, res) => {
       else await call("light", "turn_on", { entity_id: ids, brightness_pct: s.normalBrightness, color_temp_kelvin: s.normalKelvin });
       settleTo(normalTargets(ids, input.on !== false)); // and make sure every bulb got it
       await Promise.all(ids.map((id) => entityState(id)));
-      return send(res, 200, view());
+      return send(res, 200, view(isDesktop));
     }
     if (url.pathname === "/api/lights/preview") {
       if (state.run) return send(res, 409, { error: "Not while the alarm or a test is running." });
@@ -633,20 +656,20 @@ createServer(async (req, res) => {
       const saved = preview?.saved ?? (await Promise.all(s.lights.map((id) => entityState(id)))).filter(Boolean);
       flash = { at: 0, step: -1 };
       preview = { until: Date.now() + PREVIEW_MS, settings: s, saved };
-      return send(res, 200, view());
+      return send(res, 200, view(isDesktop));
     }
     if (url.pathname === "/api/emergency-off") {
       const why = L.emergencyOff(state, now, input.phrase);
       if (why) return send(res, 409, { error: `Not now: ${why}.` });
       save();
       loop();
-      return send(res, 200, view());
+      return send(res, 200, view(isDesktop));
     }
     if (url.pathname === "/api/test/stop") {
       if (!L.stopTest(state, now)) return send(res, 409, { error: "Only a test run can be stopped. Answer the sums to finish the alarm." });
       save();
       loop();
-      return send(res, 200, view());
+      return send(res, 200, view(isDesktop));
     }
     return send(res, 404, { error: "not found" });
   } catch (e) {

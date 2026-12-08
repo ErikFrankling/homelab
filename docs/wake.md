@@ -15,8 +15,12 @@ devices: the service calls its REST API with a long-lived token
    (Home Assistant app) shows a sum on its alarm channel and speaks it at
    maximum alarm volume. incident.io On-call pages Erik (alert source "Wake
    up alarm (Cloudflare)", token in `wake-secrets`), through Do Not Disturb.
-2. It rings until the sum is answered on the page; the phone notification
-   opens the page. A wrong answer gives a new sum.
+2. It rings until the sum is answered in the **Wake-up Alarm desktop app** on
+   the PC (`dotfiles` repo, `modules/home-manager/wake-desktop/`): `/api/answer`
+   requires the PC-only `DESKTOP_TOKEN` (`X-Wake-Desktop-Token`, secret
+   `wake-secrets` key `desktop-token` and PC sops `wake-desktop-token`), so the
+   website and phone cannot submit math answers. This forces Erik out of bed to
+   his PC. A wrong answer gives a new sum.
 3. Turning the speaker down, muting it or pausing it does nothing: every 2
    seconds the service turns it back up and starts it again.
 4. Then a check-in comes every 10 minutes, 6 times: a new sum at 70% volume
@@ -111,8 +115,8 @@ kubectl -n homelab exec deploy/wake -- cat /data/state.json
 
 ## API
 
-- `GET /api/state`: everything the page shows
-- `POST /api/answer {"answer": "231"}`
+- `GET /api/state`: everything the page shows (`run.question` is only included with `X-Wake-Desktop-Token` when `DESKTOP_TOKEN` is set)
+- `POST /api/answer {"answer": "231"}`: requires `X-Wake-Desktop-Token` when `DESKTOP_TOKEN` is set (403 from the website)
 - `POST /api/settings {...}`: 409 while locked
 - `POST /api/test`, `POST /api/test/stop` (test runs only)
 - `POST /api/emergency-off {"phrase": "I am up"}`: ends a real run, 409 while it rings

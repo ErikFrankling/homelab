@@ -78,7 +78,8 @@ async function api(path, body) {
 function runCard(d) {
   const r = d.run;
   if (!r) return "";
-  const asking = r.question != null;
+  const asking = r.phase === "ringing" || r.phase === "checkin";
+  const canAnswerHere = asking && !d.desktopOnly && r.question != null;
   const title = r.phase === "ringing" ? "Wake up!" : r.phase === "checkin" ? "Check-in: are you up?" : "You're up. Stay up.";
   let sub = `Check-ins answered: ${r.done} of ${r.checkins}`;
   if (r.phase === "awake") sub += ` · next in <b data-left="${r.nextCheckinAt}">${left(r.nextCheckinAt)}</b>`;
@@ -87,10 +88,10 @@ function runCard(d) {
     <h2>${r.test ? "Test run" : "Alarm"}</h2>
     <div class="big">${title}</div>
     <div class="dim">${sub}</div>
-    ${asking ? `<div class="q">${esc(r.question)} = ?</div>
-      <form class="answer" id="answer"><input id="ans" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autofocus placeholder="answer"><button>Answer</button></form>` : ""}
+    ${canAnswerHere ? `<div class="q">${esc(r.question)} = ?</div>
+      <form class="answer" id="answer"><input id="ans" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autofocus placeholder="answer"><button>Answer</button></form>` : asking ? `<div class="msg" style="margin-top:12px">Get out of bed: walk to your PC and solve the sum in the <b>Wake-up Alarm</b> desktop app.</div>` : ""}
     ${message ? `<div class="msg ${message.kind}">${esc(message.text)}</div>` : ""}
-    ${r.test ? `<div class="buttons"><button class="ghost" id="stoptest">Stop test</button></div>` : r.phase === "ringing" ? `<div class="dim" style="margin-top:10px;font-size:14px">Answer the sum. Once you have, there is an emergency off for meetings.</div>` : `<div class="buttons"><button class="ghost" id="emergency">Emergency off (meeting)</button></div>`}
+    ${r.test ? `<div class="buttons"><button class="ghost" id="stoptest">Stop test</button></div>` : r.phase === "ringing" ? `<div class="dim" style="margin-top:10px;font-size:14px">Solve the sum on your PC. Once you have, there is an emergency off here for meetings.</div>` : `<div class="buttons"><button class="ghost" id="emergency">Emergency off (meeting)</button></div>`}
   </section>`;
 }
 

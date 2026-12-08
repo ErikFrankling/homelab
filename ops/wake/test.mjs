@@ -89,10 +89,11 @@ const HA_URL = `http://127.0.0.1:${haServer.address().port}`;
 // --- The wake server ---
 const PORT = 18000 + Math.floor(Math.random() * 1000);
 const BASE = `http://127.0.0.1:${PORT}`;
+const DESKTOP_TOKEN = "test-desktop-token";
 let proc;
 async function startServer() {
   proc = spawn(process.execPath, [SERVER], {
-    env: { ...process.env, PORT: String(PORT), DATA_FILE: DATA, HA_URL, HA_TOKEN: "test-token", BEEP_URL: BEEP, MINUTE_MS: "1500", TICK_MS: "200", SONG_START_MS: "1000", NOTIFY_AUTHORIZATION: "", INCIDENT_IO_URL: `${HA_URL}/incident`, INCIDENT_IO_TOKEN: "inc-token", SPOTIFY_SPEAKER_URL: `${HA_URL}/librespot`, PAGE_EVERY_MS: "2500", PREVIEW_MS: "1500", SETTLE_EVERY_MS: "400", TZ: "Europe/Stockholm" },
+    env: { ...process.env, PORT: String(PORT), DATA_FILE: DATA, HA_URL, HA_TOKEN: "test-token", BEEP_URL: BEEP, MINUTE_MS: "1500", TICK_MS: "200", SONG_START_MS: "1000", NOTIFY_AUTHORIZATION: "", INCIDENT_IO_URL: `${HA_URL}/incident`, INCIDENT_IO_TOKEN: "inc-token", DESKTOP_TOKEN, SPOTIFY_SPEAKER_URL: `${HA_URL}/librespot`, PAGE_EVERY_MS: "2500", PREVIEW_MS: "1500", SETTLE_EVERY_MS: "400", TZ: "Europe/Stockholm" },
     stdio: ["ignore", "pipe", "pipe"],
   });
   proc.stdout.on("data", (d) => process.env.VERBOSE && process.stdout.write(`  [server] ${d}`));
@@ -119,11 +120,12 @@ async function until(fn, what, ms = 8000) {
   check(false, `timed out waiting for: ${what}`);
   return false;
 }
-const state = async () => (await fetch(`${BASE}/api/state`)).json();
-const post = async (path, body) => {
-  const res = await fetch(BASE + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
+const state = async (desktop = false) => (await fetch(`${BASE}/api/state`, desktop ? { headers: { "X-Wake-Desktop-Token": DESKTOP_TOKEN } } : {})).json();
+const post = async (path, body, headers = {}) => {
+  const res = await fetch(BASE + path, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body ?? {}) });
   return { status: res.status, body: await res.json() };
 };
+const answerDesktop = (ans) => post("/api/answer", { answer: ans }, { "X-Wake-Desktop-Token": DESKTOP_TOKEN });
 const expected = () => {
   const q = JSON.parse(readFileSync(DATA, "utf8")).run.question;
   return q.a * q.b + q.c;
@@ -154,14 +156,18 @@ try {
   const sp = ha.librespot;
   await until(() => sp.uri === "spotify:track:0nrRP2bk19rLc0orkWPQk2" && sp.repeat && sp.volume === 100 && !sp.paused, "the JBL on the PC plays the song on repeat at full volume");
   await until(() => called("notify", "mobile_app_pixel", (d) => d.data?.media_stream === "alarm_stream_max"), "the phone speaks the sum at max alarm volume");
-  check(called("notify", "mobile_app_pixel", (d) => d.data?.channel === "alarm_stream" && /What is \d+ × \d+ \+ \d+/.test(d.message)), "the phone shows the sum on the alarm channel");
+  check(called("notify", "mobile_app_pixel", (d) => d.data?.channel === "alarm_stream" && /PC/.test(d.message)), "the phone tells Erik to go to his PC");
   await until(() => called("light", "turn_on", (d) => d.rgb_color?.[0] === 255 && d.entity_id.join() === "light.bedroom") && called("light", "turn_off"), "the colour light blinks red");
   check(called("light", "turn_on", (d) => d.color_temp_kelvin === 6500 && d.entity_id.join() === "light.ceiling"), "the white-only light blinks cold white");
   await until(() => ha.pages.some((p) => p.status === "firing" && p.title === "WAKE UP ERIK"), "incident.io pages Erik");
   await until(() => ha.pages.filter((p) => p.status === "firing").length >= 2, "and pages again while it keeps ringing", 5000);
   check(new Set(ha.pages.map((p) => p.deduplication_key)).size === ha.pages.length, "each page has its own key");
 
-  // No way out.
+  // No way out, and the website cannot answer the math.
+  check((await state(false)).desktopOnly === true && (await state(false)).run.question === null, "website state hides the math question when desktop-only");
+  check(/^\d+ × \d+ \+ \d+$/.test((await state(true)).run.question), "desktop state includes the math question");
+  check((await post("/api/answer", { answer: String(expected()) })).status === 403 && (await phase()) === "ringing", "website cannot submit a math answer (403)");
+  check((await post("/api/answer", { answer: String(expected()) }, { "X-Wake-Desktop-Token": "wrong" })).status === 403 && (await phase()) === "ringing", "wrong desktop token is refused (403)");
   check((await post("/api/settings", { enabled: false })).status === 409, "can't switch the alarm off while it rings");
   check((await post("/api/test/stop")).status === 409, "can't stop a real alarm as if it were a test");
   check((await post("/api/test")).status === 409, "can't start a test over it");
@@ -181,14 +187,14 @@ try {
   sp.volume = 10;
   await until(() => sp.calls.some((c) => c.at >= t && c.path === "/player/play") && sp.volume === 100 && sp.repeat, "the JBL paused and turned down: playing again at full volume, on repeat", 4000);
 
-  // Wrong answer: still ringing, with a new sum.
-  r = await post("/api/answer", { answer: String(expected() + 1) });
+  // Wrong answer from desktop: still ringing, with a new sum.
+  r = await answerDesktop(String(expected() + 1));
   check(r.body.result === "wrong" && r.body.state.run.phase === "ringing", "a wrong answer keeps it ringing");
 
-  // Right answer: quiet, awake.
+  // Right answer from desktop: quiet, awake.
   t = Date.now();
   ha.dropLight = "light.bedroom"; // the first "back to normal" for this bulb gets lost
-  r = await post("/api/answer", { answer: String(expected()) });
+  r = await answerDesktop(String(expected()));
   check(r.body.result === "correct" && r.body.state.run.phase === "awake", "the right answer: awake");
   await until(() => ha.dropped && ["light.bedroom", "light.ceiling"].every((id) => ha.states[id].state === "on" && ha.states[id].attributes.color_mode === "color_temp" && ha.states[id].attributes.color_temp_kelvin === 4000), "a bulb that missed the command is set again until every light is back to the everyday light", 6000);
   await new Promise((r) => setTimeout(r, 1200));
@@ -215,10 +221,10 @@ try {
   check((await state()).run.done === 0, "and the count starts over");
 
   // Answer it, then every check-in: done.
-  await post("/api/answer", { answer: String(expected()) });
+  await answerDesktop(String(expected()));
   for (let i = 1; i <= 2; i++) {
     await until(async () => (await phase()) === "checkin", `check-in ${i} comes due`);
-    r = await post("/api/answer", { answer: String(expected()) });
+    r = await answerDesktop(String(expected()));
     check(r.body.result === "correct", `check-in ${i} answered`);
   }
   s = await state();
