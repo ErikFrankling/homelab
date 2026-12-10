@@ -584,7 +584,7 @@ spec:
               mountPath: /models
       containers:
         - name: llama-server
-          image: ghcr.io/ggml-org/llama.cpp:server-vulkan@sha256:3056c94574162f99d1d7e77f49366575bed481388d0ef56348e9b7409597dd4f
+          image: ghcr.io/ggml-org/llama.cpp:server-vulkan@sha256:46577a1d625e50aeedfc3793538624e8af71518969a1b3f593a71d18a74e15bf
           args:
             - -m
             - /models/embeddinggemma-300M-Q8_0.gguf

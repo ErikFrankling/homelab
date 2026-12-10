@@ -60,7 +60,7 @@ spec:
         fsGroup: 1000
       initContainers:
         - name: config
-          image: docker.io/eceasy/cli-proxy-api:v8.1.19@sha256:678d9bf5a69f84017e3c20a9c0be8b021ea4d34273a4c28a245b6ffe571c8206
+          image: docker.io/eceasy/cli-proxy-api:v8.1.20@sha256:f3e7f6caef804af1b42e6f721baed0905cea13c1d15cde4998f45a8457741fa2
           command:
             - sh
             - -c
@@ -78,7 +78,7 @@ spec:
               readOnly: true
       containers:
         - name: cliproxy
-          image: docker.io/eceasy/cli-proxy-api:v8.1.19@sha256:678d9bf5a69f84017e3c20a9c0be8b021ea4d34273a4c28a245b6ffe571c8206
+          image: docker.io/eceasy/cli-proxy-api:v8.1.20@sha256:f3e7f6caef804af1b42e6f721baed0905cea13c1d15cde4998f45a8457741fa2
           imagePullPolicy: IfNotPresent
           workingDir: /data
           command: ["/CLIProxyAPI/CLIProxyAPI", "-config", "/data/config.yaml"]
