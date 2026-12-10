@@ -9,8 +9,10 @@ point Claude Code and Codex at it instead of logging in themselves, so:
   between machines),
 - all upstream traffic leaves from the home IP,
 - usage across accounts is pooled: round-robin with session affinity, so a
-  thread stays on one account (prompt cache) and moves only when that account
-  hits its limit (`session-affinity-rebind-on: quota`).
+  thread stays on one account (prompt cache) and rebinds on any credential
+  failure (`session-affinity-rebind-on: any`). `quota` would only move a
+  session on an upstream 429 and left sessions stuck on a disabled/cooldown
+  account (`session_auth_unavailable → refusing failover`, 2026-12-08/10).
 
 Rules (Theo's, and ours): never serve anyone else's traffic with the subs, and
 only use the Claude subs from Claude Code / the Claude Agent SDK.
@@ -91,6 +93,33 @@ The value is stored in the auth file on the PVC. Set it in the panel's edit dial
   (`AGY_LLM_GATEWAY_URL`, the client key, wire protocol `genai`, a Gemini-only
   `AGY_LLM_GATEWAY_MODELS` allowlist). T3 Code's Antigravity provider on the pc
   and samsung-ablo runs that `agy`, so neither signs in to Google itself.
+
+### Antigravity troubleshooting (2026-12-08/10)
+
+Two distinct failures bit Gemini Neon here; do not confuse them:
+
+- **`unknown provider for model gemini-4-neon` / `model_not_found`** — a
+  newly-added login has no `model_aliases` for the bare names `agy` sends.
+  Fixed permanently by the global `oauth.model-alias.antigravity` block above,
+  which every new login inherits. Never add `model_aliases` to an individual
+  auth file again.
+- **`429 model_cooldown` / `session_auth_unavailable … refusing failover`** —
+  a session is pinned to an account that is now disabled or cooling down, and
+  cliproxy refuses to move it. Fix: release that credential's bindings so the
+  next request reselects from the enabled pool, then re-enable the drained
+  account when its quota resets (disabling an account mid-flight strands its
+  sessions):
+
+  ```sh
+  KEY="$(cat /run/secrets/cliproxy-management-key)"
+  curl -s -X DELETE -H "Authorization: Bearer $KEY" \
+    "https://cliproxy.erikfrankling.duckdns.org/v8/management/routing/session-affinity?auth_index=<auth_index>"
+  ```
+
+  `auth_index` is in `GET /v0/management/auth-files`. Avoid the recurrence by
+  keeping accounts **enabled** and letting `session-affinity-rebind-on: any`
+  move sessions off a cooling account automatically; only disable an account
+  as a last resort and release its sessions at the same time.
 ## Clients
 
 Dotfiles `modules/home-manager/cliproxy.nix` sets `ANTHROPIC_BASE_URL` and an
