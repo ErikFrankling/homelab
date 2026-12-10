@@ -88,6 +88,18 @@ The value is stored in the auth file on the PVC. Set it in the panel's edit dial
   `gemini-3.8-flash` (-high). Every Antigravity login added to the hub inherits
   them automatically (no per-account auth-file edits needed). To update live
   without a pod restart, `PUT /v8/management/config/oauth/model-alias`.
+- **Claude models (account-specific)**: `erik.frankling@gmail.com`'s Cloud Code
+  tier also serves `claude-opus-5-5` and `claude-sonnet-5-5` (low/medium/high),
+  usable over the Anthropic wire. Its auth file carries **per-account**
+  `model_aliases` `claude-opus-5-5 → claude-opus-5-5-high` and
+  `claude-sonnet-5-5 → claude-sonnet-5-5-high` (`fork: true`), so Claude Code's
+  bare `claude-opus-5-5` requests pool this account alongside the Anthropic
+  accounts. These stay per-account (not in `oauth.model-alias.antigravity`)
+  because only this login has Claude models. A re-sign-in rewrites the auth file:
+  re-add them via `GET /v0/management/auth-files/download` +
+  `POST /v0/management/auth-files`. Do **not** run Claude through `agy` — agy
+  drops `tool_use.id` on Claude tool calls (2026-12-11); the Anthropic wire is
+  the only path where Claude tool use survives.
 - **Clients**: dotfiles `modules/home-manager/cliproxy` installs an `agy` wrapper
   that runs Google's agent in its LLM gateway mode against this hub
   (`AGY_LLM_GATEWAY_URL`, the client key, wire protocol `genai`, a Gemini-only
