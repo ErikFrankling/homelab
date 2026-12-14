@@ -47,7 +47,7 @@ spec:
       automountServiceAccountToken: false
       initContainers:
         - name: seed
-          image: nixos/nix:latest@sha256:9b6a776642088021e9251e7cdb47988747008178ca2f7398cb3e1b365bde3372
+          image: nixos/nix:latest@sha256:0d27df6117ca4a3d8cf24ff931746dcaa0f3a3f1da7daab07e5599df34b30a6a
           imagePullPolicy: IfNotPresent
           command: ["sh", "/config/seed.sh"]
           env:
