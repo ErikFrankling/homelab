@@ -198,9 +198,9 @@ export function cleanSettings(current, input) {
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(input.time)) throw new Error("time must be HH:MM");
     s.time = input.time;
   }
-  int("checkinMinutes", 1, 60);
-  int("checkins", 1, 12);
-  int("answerMinutes", 1, 15);
+  int("checkinMinutes", 1, 120);
+  int("checkins", 0, 24);
+  int("answerMinutes", 1, 30);
   int("volume", 10, 100);
   int("lightSpeedMs", 200, 5000);
   int("whiteKelvin", 2200, 6500);

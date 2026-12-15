@@ -297,6 +297,13 @@ try {
   L.tick(st, new Date(at.getTime() + 11 * 60e3));
   L.tick(st, new Date(at.getTime() + 15 * 60e3));
   check(st.run.phase === "ringing" && L.canEmergencyOff(st) && L.emergencyOff(st, at, "I am up") === null && st.run === null, "logic: emergency off still works after a missed check-in once answered on PC");
+
+  // 0 check-ins (no follow-up check-ins: ends after first PC answer) and widened bounds.
+  const s0 = L.cleanSettings(L.DEFAULT_SETTINGS, { checkins: 0, checkinMinutes: 90, answerMinutes: 20 });
+  check(s0.checkins === 0 && s0.checkinMinutes === 90 && s0.answerMinutes === 20, "logic: 0 check-ins and widened minute bounds accepted");
+  const st0 = { settings: s0, history: [] };
+  L.start(st0, at);
+  check(L.answer(st0, at, String(L.expected(st0.run.question))) === "correct" && st0.run === null, "logic: 0 check-ins ends immediately after first answer");
 } catch (e) {
   check(false, e.stack);
 } finally {

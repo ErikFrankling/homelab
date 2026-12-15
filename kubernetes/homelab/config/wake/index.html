@@ -9,69 +9,114 @@
   :root { color-scheme: dark; --bg: #111318; --card: #1b1e26; --line: #2b2f3a; --text: #eceef3; --dim: #9aa0ad; --accent: #ffb020; --red: #ff4d4d; --green: #3ecf8e; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width: 560px; margin: 0 auto; padding: 18px 14px 60px; }
-  h1 { font-size: 20px; margin: 4px 0 14px; display: flex; justify-content: space-between; align-items: baseline; }
-  h1 small { font-size: 14px; color: var(--dim); font-weight: 400; }
-  h2 { font-size: 15px; color: var(--dim); font-weight: 600; margin: 0 0 10px; text-transform: uppercase; letter-spacing: .04em; }
+  main { max-width: 560px; margin: 0 auto; padding: 18px 14px 110px; }
+  h1 { font-size: 20px; margin: 4px 0 14px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  h1 small { font-size: 14px; color: var(--dim); font-weight: 400; text-align: right; }
+  h2 { font-size: 14px; color: var(--dim); font-weight: 700; margin: 0 0 10px; text-transform: uppercase; letter-spacing: .05em; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
-  .big { font-size: 40px; font-weight: 700; letter-spacing: -.01em; }
+  .big { font-size: 38px; font-weight: 700; letter-spacing: -.01em; line-height: 1.15; }
   .dim { color: var(--dim); }
   .ring { border-color: var(--red); box-shadow: 0 0 0 2px var(--red) inset; animation: pulse 1s infinite alternate; }
   .checkin { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
   @keyframes pulse { to { background: #3a1517; } }
   .q { font-size: 44px; font-weight: 800; text-align: center; margin: 8px 0 14px; font-variant-numeric: tabular-nums; }
   form.answer { display: flex; gap: 8px; }
-  input, select, button { font: inherit; color: var(--text); background: #0d0f14; border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  input, select, button { font: inherit; color: var(--text); background: #0d0f14; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
   form.answer input { flex: 1; font-size: 28px; text-align: center; min-width: 0; }
-  button { background: var(--accent); color: #1a1300; border: 0; font-weight: 700; cursor: pointer; }
+  button { background: var(--accent); color: #1a1300; border: 0; font-weight: 700; cursor: pointer; touch-action: manipulation; }
   button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+  button.danger { background: #3a1719; color: #ff9a9a; border: 1px solid #6b262a; }
   button:disabled { opacity: .45; cursor: not-allowed; }
-  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
   .row:first-of-type { border-top: 0; }
-  .row input[type=number], .row input[type=time] { width: 120px; text-align: right; }
-  .row input[type=url] { width: 100%; }
+  .row.muted { opacity: .55; }
+  .row input[type=time] { width: 132px; text-align: center; font-size: 18px; font-weight: 700; }
+  .row input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); margin: 0; }
+  .row input[type=range] { width: 52%; }
+  .stepper { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .stepper button { width: 42px; height: 42px; padding: 0; font-size: 22px; line-height: 1; background: #12151d; color: var(--text); border: 1px solid var(--line); border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; }
+  .stepper button:active:not(:disabled) { background: #262b38; }
+  .stepper input { width: 64px; height: 42px; text-align: center; font-weight: 700; font-size: 17px; padding: 6px; font-variant-numeric: tabular-nums; }
+  .summary { font-size: 14px; color: var(--dim); background: #13161d; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; margin: 6px 0 4px; }
   .swatches { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
   .swatch { display: flex; align-items: center; gap: 4px; font-size: 14px; }
   .swatch input[type=color] { width: 44px; height: 40px; padding: 2px; }
-  .row input[type=range] { width: 50%; }
-  button.sleep { width: 100%; font-size: 20px; padding: 16px; background: #1b2240; border-color: #3a4a8a; }
+  button.sleep { width: 100%; font-size: 19px; padding: 15px; background: #1b2240; border: 1px solid #3a4a8a; color: var(--text); }
   input.warmth { accent-color: #ffb24a; background: linear-gradient(90deg, #ff9b3d, #fff6e0, #cfe3ff); border-radius: 10px; }
   .stack { flex-direction: column; align-items: stretch; }
-  .msg { padding: 10px 12px; border-radius: 10px; margin: 10px 0 0; background: #2a2210; color: var(--accent); }
+  .msg { padding: 10px 12px; border-radius: 10px; margin: 10px 0 0; background: #2a2210; color: var(--accent); font-size: 14px; }
   .msg.bad { background: #2b1416; color: var(--red); }
   .msg.good { background: #10261d; color: var(--green); }
   ul { margin: 6px 0 0; padding-left: 20px; }
-  .pill { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 13px; font-weight: 600; }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; text-transform: uppercase; }
   .ok { background: #10261d; color: var(--green); }
   .no { background: #2b1416; color: var(--red); }
+  .warn { background: #2a2210; color: var(--accent); }
   .hist div { display: flex; gap: 10px; padding: 3px 0; font-size: 14px; }
   .hist span:first-child { color: var(--dim); font-variant-numeric: tabular-nums; }
-  label.check { display: flex; gap: 10px; align-items: center; padding: 4px 0; }
+  label.check { display: flex; gap: 10px; align-items: center; padding: 5px 0; }
+  label.check input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); }
   .buttons { display: flex; gap: 8px; margin-top: 12px; }
-  .buttons button { flex: 1; }
+  .buttons button { flex: 1; padding: 12px; }
   .em-box { margin-top: 12px; padding: 12px; border-radius: 12px; background: #13161d; border: 1px solid var(--line); }
   .em-box form { display: flex; gap: 8px; margin-top: 8px; }
   .em-box input { flex: 1; min-width: 0; }
-  button.danger { background: #3a1719; color: #ff9a9a; border: 1px solid #6b262a; }
   fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  .save-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: rgba(17, 19, 24, .96); backdrop-filter: blur(10px); border-top: 1px solid var(--line); padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); }
+  .save-bar-inner { max-width: 560px; margin: 0 auto; display: flex; align-items: center; gap: 8px; }
+  .save-bar-label { flex: 1; font-size: 14px; color: var(--accent); font-weight: 600; min-width: 0; }
+  .save-bar button { padding: 11px 16px; flex-shrink: 0; }
+  .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; z-index: 30; max-width: calc(100vw - 28px); padding: 11px 16px; border-radius: 12px; font-weight: 600; font-size: 14px; box-shadow: 0 8px 28px rgba(0, 0, 0, .55); border: 1px solid var(--line); background: #1e2330; color: var(--text); }
+  .toast.good { background: #10261d; color: var(--green); border-color: #1f5c43; }
+  .toast.bad { background: #2b1416; color: var(--red); border-color: #6b262a; }
+  .toast.with-bar { bottom: 82px; }
+  .hidden { display: none !important; }
 </style>
 </head>
 <body>
-<main id="app"></main>
+<main>
+  <div id="top-slot"></div>
+  <div id="run-slot"></div>
+  <div id="lights-slot"></div>
+  <div id="ready-slot"></div>
+  <div id="settings-slot"></div>
+  <div id="history-slot"></div>
+</main>
+<div id="save-bar" class="save-bar hidden">
+  <div class="save-bar-inner">
+    <span class="save-bar-label" id="save-bar-label">Unsaved changes</span>
+    <button type="button" class="ghost" id="bar-reset">Reset</button>
+    <button type="button" id="bar-save">Save</button>
+  </div>
+</div>
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 <!--DATA-->
 <script>
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 let data = window.__DATA__;
-let message = null;
-let editing = false;
+let runMessage = null;
+let settingsMessage = null;
 let showEmergency = false;
+let dirty = false;
+let saving = false;
+let lastLocked = null;
+let lastDevicesSig = "";
+let toastTimer = null;
 
 const left = (iso) => {
   if (!iso) return "";
   const s = Math.max(0, Math.round((new Date(iso) - Date.now()) / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
+
+function showToast(text, kind = "good", ms = 3500) {
+  const el = $("#toast");
+  el.textContent = text;
+  el.className = `toast ${kind}${dirty ? " with-bar" : ""}`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add("hidden"), ms);
+}
 
 async function api(path, body) {
   const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
@@ -80,13 +125,130 @@ async function api(path, body) {
   return json;
 }
 
-function runCard(d) {
+function stepperHtml(name, value, min, max, step = 1) {
+  return `<div class="stepper" data-name="${name}" data-min="${min}" data-max="${max}" data-step="${step}">
+    <button type="button" class="step-dec" aria-label="Decrease ${name}">&minus;</button>
+    <input type="text" inputmode="numeric" pattern="[0-9]*" name="${name}" value="${esc(value)}" autocomplete="off">
+    <button type="button" class="step-inc" aria-label="Increase ${name}">+</button>
+  </div>`;
+}
+
+function scheduleSummary(checkinMinutes, checkins, answerMinutes) {
+  if (!Number.isInteger(checkins) || checkins < 0) return "Enter a whole number of check-ins (0–24).";
+  if (checkins === 0) return "No follow-up check-ins — alarm ends after the first PC sum.";
+  const mins = Number.isInteger(checkinMinutes) ? checkinMinutes : "?";
+  const ans = Number.isInteger(answerMinutes) ? answerMinutes : "?";
+  const total = Number.isInteger(checkinMinutes) ? checkinMinutes * checkins : null;
+  return `${checkins} check-in${checkins === 1 ? "" : "s"}, every ${mins} min${total != null ? ` (${total} min total)` : ""} · ${ans} min to answer`;
+}
+
+function updateSummaryAndDirty() {
+  const form = $("#settings");
+  if (!form) return;
+  const f = new FormData(form);
+  const cm = parseInt(String(f.get("checkinMinutes") ?? "").trim(), 10);
+  const ci = parseInt(String(f.get("checkins") ?? "").trim(), 10);
+  const am = parseInt(String(f.get("answerMinutes") ?? "").trim(), 10);
+  const sumEl = $("#schedule-summary");
+  if (sumEl) sumEl.textContent = scheduleSummary(cm, ci, am);
+  $("#row-checkinMinutes")?.classList.toggle("muted", ci === 0);
+  $("#row-answerMinutes")?.classList.toggle("muted", ci === 0);
+
+  const cur = readFormRaw(form);
+  const saved = canonicalSettings(data.settings);
+  dirty = !data.locked && JSON.stringify(cur) !== JSON.stringify(saved);
+
+  const bar = $("#save-bar");
+  bar.classList.toggle("hidden", !dirty);
+  const pill = $("#unsaved-pill");
+  if (pill) pill.classList.toggle("hidden", !dirty);
+  const toast = $("#toast");
+  if (!toast.classList.contains("hidden")) toast.classList.toggle("with-bar", dirty);
+}
+
+function canonicalSettings(s) {
+  return {
+    enabled: Boolean(s.enabled),
+    time: String(s.time ?? ""),
+    checkinMinutes: String(s.checkinMinutes ?? ""),
+    checkins: String(s.checkins ?? ""),
+    answerMinutes: String(s.answerMinutes ?? ""),
+    volume: String(s.volume ?? ""),
+    song: String(s.song ?? "").trim(),
+    speakers: [...(s.speakers ?? [])].sort(),
+    lights: [...(s.lights ?? [])].sort(),
+    lightPattern: String(s.lightPattern ?? "blink"),
+    lightSpeedMs: String(s.lightSpeedMs ?? 1500),
+    lightColors: (s.lightColors ?? ["#ff0000"]).map((c) => c.toLowerCase()),
+    whiteKelvin: String(s.whiteKelvin ?? 6500),
+  };
+}
+
+function readFormRaw(form) {
+  const f = new FormData(form);
+  return {
+    enabled: form.enabled.checked,
+    time: String(f.get("time") ?? ""),
+    checkinMinutes: String(f.get("checkinMinutes") ?? "").trim(),
+    checkins: String(f.get("checkins") ?? "").trim(),
+    answerMinutes: String(f.get("answerMinutes") ?? "").trim(),
+    volume: String(f.get("volume") ?? "").trim(),
+    song: String(f.get("song") ?? "").trim(),
+    speakers: f.getAll("speakers").sort(),
+    lights: f.getAll("lights").sort(),
+    lightPattern: String(f.get("lightPattern") ?? "blink"),
+    lightSpeedMs: String(f.get("lightSpeedMs") ?? ""),
+    lightColors: [0, 1, 2].filter((i) => i === 0 || f.get(`useColour${i}`)).map((i) => String(f.get(`colour${i}`) ?? "").toLowerCase()),
+    whiteKelvin: String(f.get("whiteKelvin") ?? ""),
+  };
+}
+
+function parseIntField(raw, label, lo, hi) {
+  if (!/^-?\d+$/.test(raw)) throw new Error(`${label} must be a whole number (${lo}–${hi})`);
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < lo || n > hi) throw new Error(`${label} must be between ${lo} and ${hi}`);
+  return n;
+}
+
+function formSettings(form) {
+  const raw = readFormRaw(form);
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(raw.time)) throw new Error("Wake-up time must be HH:MM");
+  return {
+    enabled: raw.enabled,
+    time: raw.time,
+    checkinMinutes: parseIntField(raw.checkinMinutes, "Minutes between check-ins", 1, 120),
+    checkins: parseIntField(raw.checkins, "Number of check-ins", 0, 24),
+    answerMinutes: parseIntField(raw.answerMinutes, "Minutes to answer a check-in", 1, 30),
+    volume: parseIntField(raw.volume, "Volume %", 10, 100),
+    song: raw.song,
+    speakers: raw.speakers,
+    lights: raw.lights,
+    lightPattern: raw.lightPattern,
+    lightSpeedMs: parseIntField(raw.lightSpeedMs, "Speed", 200, 5000),
+    lightColors: raw.lightColors,
+    whiteKelvin: parseIntField(raw.whiteKelvin, "White bulbs", 2200, 6500),
+  };
+}
+
+function renderTop() {
+  const d = data;
+  $("#top-slot").innerHTML = `<h1>Wake-up <small>${d.next ? `next alarm ${esc(d.next.text)}` : "alarm off"}</small></h1>`;
+}
+
+function renderRun() {
+  const d = data;
   const r = d.run;
-  if (!r) return "";
+  if (!r) {
+    showEmergency = false;
+    $("#run-slot").innerHTML = "";
+    return;
+  }
+  const active = document.activeElement?.id;
+  if (showEmergency && active === "emergencyPhrase") return;
   const asking = r.phase === "ringing" || r.phase === "checkin";
   const canAnswerHere = asking && !d.desktopOnly && r.question != null;
   const title = r.phase === "ringing" ? "Wake up!" : r.phase === "checkin" ? "Check-in: are you up?" : "You're up. Stay up.";
-  let sub = `Check-ins answered: ${r.done} of ${r.checkins}`;
+  let sub = r.checkins === 0 ? "No follow-up check-ins" : `Check-ins answered: ${r.done} of ${r.checkins}`;
   if (r.phase === "awake") sub += ` · next in <b data-left="${r.nextCheckinAt}">${left(r.nextCheckinAt)}</b>`;
   if (r.phase === "checkin") sub += ` · answer within <b data-left="${r.deadlineAt}">${left(r.deadlineAt)}</b> or it rings again`;
   const canEmergency = !r.test && (r.canEmergencyOff ?? r.phase !== "ringing");
@@ -96,109 +258,33 @@ function runCard(d) {
           <form id="emergencyForm"><input id="emergencyPhrase" type="text" autocomplete="off" placeholder="I am up"><button type="submit" class="danger">Turn off</button><button type="button" class="ghost" id="cancelEmergency">Cancel</button></form></div>`
       : `<div class="buttons"><button type="button" class="ghost" id="emergency">Emergency off (meeting)</button></div>`
     : `<div class="dim" style="margin-top:10px;font-size:14px">Solve the first sum on your PC. Once you have, emergency off (meeting) stays available here for the rest of the morning.</div>`;
-  return `<section class="${r.phase === "ringing" ? "ring" : r.phase === "checkin" ? "checkin" : ""}">
+  $("#run-slot").innerHTML = `<section class="${r.phase === "ringing" ? "ring" : r.phase === "checkin" ? "checkin" : ""}">
     <h2>${r.test ? "Test run" : "Alarm"}</h2>
     <div class="big">${title}</div>
     <div class="dim">${sub}</div>
     ${canAnswerHere ? `<div class="q">${esc(r.question)} = ?</div>
       <form class="answer" id="answer"><input id="ans" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autofocus placeholder="answer"><button>Answer</button></form>` : asking ? `<div class="msg" style="margin-top:12px">Get out of bed: walk to your PC and solve the sum in the <b>Wake-up Alarm</b> desktop app.</div>` : ""}
-    ${message ? `<div class="msg ${message.kind}">${esc(message.text)}</div>` : ""}
+    ${runMessage ? `<div class="msg ${runMessage.kind}">${esc(runMessage.text)}</div>` : ""}
     ${r.test ? `<div class="buttons"><button class="ghost" id="stoptest">Stop test</button></div>` : emergencyUi}
   </section>`;
-}
-
-function lightControls(d) {
-  const s = d.settings;
-  const extra = ["#0000ff", "#ffffff"];
-  const colours = [0, 1, 2].map((i) => ({ value: s.lightColors[i] ?? extra[i - 1] ?? "#ff0000", used: i < s.lightColors.length }));
-  const pick = (i, c) => `<label class="swatch"><input type="color" name="colour${i}" value="${esc(c.value)}">${i === 0 ? "" : `<input type="checkbox" name="useColour${i}" ${c.used ? "checked" : ""}> use`}</label>`;
-  return `<div class="row"><span>Light pattern</span><select name="lightPattern">${Object.entries(d.lightPatterns).map(([k, v]) => `<option value="${k}" ${k === s.lightPattern ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></div>
-      <div class="row"><span>Speed <b id="speedOut">${(s.lightSpeedMs / 1000).toFixed(1)} s</b></span><input type="range" name="lightSpeedMs" min="200" max="5000" step="100" value="${s.lightSpeedMs}" oninput="speedOut.textContent=(this.value/1000).toFixed(1)+' s'"></div>
-      <div class="row"><span>Colours (colour bulbs)</span><span class="swatches">${colours.map((c, i) => pick(i, c)).join("")}</span></div>
-      <div class="row"><span>White bulbs <b id="kOut">${s.whiteKelvin} K</b></span><input type="range" name="whiteKelvin" min="2200" max="6500" step="100" value="${s.whiteKelvin}" oninput="kOut.textContent=this.value+' K'"></div>
-      <div class="buttons"><button type="button" class="ghost" id="preview" ${d.run ? "disabled" : ""}>Preview lights</button></div>`;
-}
-
-function lightsCard(d) {
-  const s = d.settings;
-  const n = d.lightsNow;
-  if (!n.count) return "";
-  const busy = d.run && (d.run.phase === "ringing" || d.run.phase === "checkin");
-  return `<section>
-    <h2>Lights <span class="dim" style="font-weight:400">${n.on ? `${n.on} of ${n.count} on, ${n.brightness}%` : "off"}</span></h2>
-    ${busy ? `<div class="dim">The alarm has the lights until you answer.</div>` : ""}
-    <fieldset id="lightsNow" ${busy ? "disabled" : ""}>
-      <div class="buttons"><button type="button" class="sleep" id="sleep">Go to sleep: all lights off</button></div>
-      <div class="buttons"><button type="button" id="lightsOn">On</button><button type="button" class="ghost" id="lightsOff">Off</button></div>
-      <div class="row"><span>Brightness <b id="bOut">${s.normalBrightness}%</b></span><input type="range" id="bright" min="1" max="100" value="${s.normalBrightness}" oninput="bOut.textContent=this.value+'%'"></div>
-      <div class="row"><span>Warmth <b id="wOut">${s.normalKelvin} K</b></span><input type="range" id="warm" class="warmth" min="2200" max="6500" step="100" value="${s.normalKelvin}" oninput="wOut.textContent=this.value+' K'"></div>
-      <div class="dim" style="font-size:14px">Left is warm, right is cold. All lights together; the alarm also goes back to this once answered.</div>
-    </fieldset>
-  </section>`;
-}
-
-function settingsCard(d) {
-  const s = d.settings;
-  const lock = d.locked;
-  const box = (kind, list, chosen) =>
-    list.length
-      ? list.map((e) => `<label class="check"><input type="checkbox" name="${kind}" value="${esc(e.id)}" ${chosen.includes(e.id) ? "checked" : ""}> ${esc(e.name)} <span class="dim">(${esc(e.state)})</span></label>`).join("")
-      : `<div class="dim">None in Home Assistant yet.</div>`;
-  return `<section>
-    <h2>Settings</h2>
-    ${lock ? `<div class="msg">${esc(lock[0].toUpperCase() + lock.slice(1))}.</div>` : ""}
-    <form id="settings"><fieldset ${lock ? "disabled" : ""}>
-      <div class="row"><span>Alarm on</span><input type="checkbox" name="enabled" ${s.enabled ? "checked" : ""}></div>
-      <div class="row"><span>Wake-up time</span><input type="time" name="time" value="${s.time}" required></div>
-      <div class="row"><span>Minutes between check-ins</span><input type="number" name="checkinMinutes" min="1" max="60" value="${s.checkinMinutes}"></div>
-      <div class="row"><span>Number of check-ins</span><input type="number" name="checkins" min="1" max="12" value="${s.checkins}"></div>
-      <div class="row"><span>Minutes to answer a check-in</span><input type="number" name="answerMinutes" min="1" max="15" value="${s.answerMinutes}"></div>
-      <div class="row"><span>Volume %</span><input type="number" name="volume" min="10" max="100" value="${s.volume}"></div>
-      <div class="row stack"><span>Sound (a file in the PC's alarm folder like wake-me-up.mp3, or a link to an audio file; empty = the alarm beep)</span><input type="text" name="song" value="${esc(s.song)}" placeholder="wake-me-up.mp3"></div>
-      <div class="row stack"><span>Speakers</span>${box("speakers", d.devices.speakers, s.speakers)}</div>
-      <div class="row stack"><span>Lights</span>${box("lights", d.devices.lights, s.lights)}</div>
-      ${lightControls(d)}
-      <div class="buttons"><button>Save</button></div>
-    </fieldset></form>
-  </section>`;
-}
-
-function render() {
-  const d = data;
-  const r = d.readiness;
-  const active = document.activeElement?.id;
-  $("#app").innerHTML = `
-    <h1>Wake-up <small>${d.next ? `next alarm ${esc(d.next.text)}` : "alarm off"}</small></h1>
-    ${runCard(d)}
-    ${lightsCard(d)}
-    ${!d.run && message ? `<section><div class="msg ${message.kind}" style="margin:0">${esc(message.text)}</div></section>` : ""}
-    <section>
-      <h2>Ready for the morning? <span class="pill ${r.ready ? "ok" : "no"}">${r.ready ? "ready" : "not ready"}</span></h2>
-      ${r.ready ? `<div class="dim">Speakers, lights and phone are all reachable.</div>` : `<ul>${r.problems.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>`}
-      <div class="dim" style="margin-top:8px;font-size:14px">Phone: ${esc(d.phone || "not connected")}</div>
-      <div class="buttons"><button class="ghost" id="test" ${d.locked ? "disabled" : ""}>Test whole alarm</button></div>
-      <div class="dim" style="font-size:14px;margin-top:6px">A test rings at 30% volume with 1-minute check-ins, 2 of them, and can be stopped.</div>
-    </section>
-    ${settingsCard(d)}
-    <section class="hist"><h2>History</h2>${d.history.map((h) => `<div><span>${esc(h.time)}</span><span>${esc(h.text)}</span></div>`).join("") || `<div class="dim">Nothing yet.</div>`}</section>`;
   if (active === "ans") $("#ans")?.focus();
   $("#answer")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
       const out = await api("/api/answer", { answer: $("#ans").value });
-      message = out.result === "correct" ? { kind: "good", text: out.state.run ? "Correct." : "Correct. All done, good morning!" } : { kind: "bad", text: "Wrong. Here is a new one." };
+      runMessage = out.result === "correct" ? { kind: "good", text: out.state.run ? "Correct." : "Correct. All done, good morning!" } : { kind: "bad", text: "Wrong. Here is a new one." };
       data = out.state;
-    } catch (err) { message = { kind: "bad", text: err.message }; }
-    render();
+    } catch (err) { runMessage = { kind: "bad", text: err.message }; }
+    renderAll(false);
   });
   $("#emergency")?.addEventListener("click", () => {
     showEmergency = true;
-    render();
+    renderRun();
     $("#emergencyPhrase")?.focus();
   });
   $("#cancelEmergency")?.addEventListener("click", () => {
     showEmergency = false;
-    render();
+    renderRun();
   });
   $("#emergencyForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -206,68 +292,259 @@ function render() {
     try {
       data = await api("/api/emergency-off", { phrase });
       showEmergency = false;
-      message = { kind: "good", text: "Alarm off for today." };
+      runMessage = null;
+      showToast("Alarm off for today.", "good");
     } catch (err) {
-      message = { kind: "bad", text: err.message };
+      runMessage = { kind: "bad", text: err.message };
     }
-    render();
+    renderAll(false);
   });
-  const lightsNow = (on) => act("/api/lights", { on, brightness: Number($("#bright").value), kelvin: Number($("#warm").value) }, on ? "Lights set." : "Lights off.");
-  $("#lightsOn")?.addEventListener("click", () => lightsNow(true));
-  $("#lightsOff")?.addEventListener("click", () => lightsNow(false));
-  $("#sleep")?.addEventListener("click", () => act("/api/lights", { on: false, brightness: Number($("#bright").value), kelvin: Number($("#warm").value) }, data.next ? `Good night. Lights off; the alarm is set for ${data.next.text}.` : "Good night. Lights off. The alarm is switched off!"));
-  $("#bright")?.addEventListener("change", () => lightsNow(true));
-  $("#warm")?.addEventListener("change", () => lightsNow(true));
-  $("#stoptest")?.addEventListener("click", () => act("/api/test/stop", null, "Test stopped."));
-  $("#test")?.addEventListener("click", () => act("/api/test", null, "Test started."));
-  const form = $("#settings");
-  $("#preview")?.addEventListener("click", () => act("/api/lights/preview", formSettings(form), "Previewing the lights for a few seconds."));
-  form?.addEventListener("focusin", () => (editing = true));
-  form?.addEventListener("submit", (e) => {
-    e.preventDefault();
-    editing = false;
-    act("/api/settings", formSettings(form), "Saved.");
+  $("#stoptest")?.addEventListener("click", async () => {
+    try {
+      data = await api("/api/test/stop", null);
+      runMessage = null;
+      showToast("Test stopped.", "good");
+    } catch (err) {
+      runMessage = { kind: "bad", text: err.message };
+      showToast(err.message, "bad");
+    }
+    renderAll(false);
   });
 }
 
-function formSettings(form) {
-  const f = new FormData(form);
-  return {
-    enabled: form.enabled.checked,
-    time: f.get("time"),
-    checkinMinutes: Number(f.get("checkinMinutes")),
-    checkins: Number(f.get("checkins")),
-    answerMinutes: Number(f.get("answerMinutes")),
-    volume: Number(f.get("volume")),
-    song: f.get("song"),
-    speakers: f.getAll("speakers"),
-    lights: f.getAll("lights"),
-    lightPattern: f.get("lightPattern"),
-    lightSpeedMs: Number(f.get("lightSpeedMs")),
-    lightColors: [0, 1, 2].filter((i) => i === 0 || f.get(`useColour${i}`)).map((i) => f.get(`colour${i}`)),
-    whiteKelvin: Number(f.get("whiteKelvin")),
+function renderLights() {
+  const d = data;
+  const s = d.settings;
+  const n = d.lightsNow;
+  if (!n.count) {
+    $("#lights-slot").innerHTML = "";
+    return;
+  }
+  if (document.activeElement?.id === "bright" || document.activeElement?.id === "warm") return;
+  const busy = d.run && (d.run.phase === "ringing" || d.run.phase === "checkin");
+  $("#lights-slot").innerHTML = `<section>
+    <h2><span>Lights</span><span class="dim" style="font-weight:400;text-transform:none">${n.on ? `${n.on} of ${n.count} on, ${n.brightness}%` : "off"}</span></h2>
+    ${busy ? `<div class="dim">The alarm has the lights until you answer.</div>` : ""}
+    <fieldset id="lightsNow" ${busy ? "disabled" : ""}>
+      <div class="buttons"><button type="button" class="sleep" id="sleep">Go to sleep: all lights off</button></div>
+      <div class="buttons"><button type="button" id="lightsOn">On</button><button type="button" class="ghost" id="lightsOff">Off</button></div>
+      <div class="row"><span>Brightness <b id="bOut">${s.normalBrightness}%</b></span><input type="range" id="bright" min="1" max="100" value="${s.normalBrightness}"></div>
+      <div class="row"><span>Warmth <b id="wOut">${s.normalKelvin} K</b></span><input type="range" id="warm" class="warmth" min="2200" max="6500" step="100" value="${s.normalKelvin}"></div>
+      <div class="dim" style="font-size:14px">Left is warm, right is cold. All lights together; the alarm also goes back to this once answered.</div>
+    </fieldset>
+  </section>`;
+  const sendLights = async (on, okText) => {
+    try {
+      data = await api("/api/lights", { on, brightness: Number($("#bright").value), kelvin: Number($("#warm").value) });
+      showToast(okText, "good");
+    } catch (err) {
+      showToast(err.message, "bad");
+    }
+    renderDynamic();
   };
+  $("#bright")?.addEventListener("input", (e) => ($("#bOut").textContent = `${e.target.value}%`));
+  $("#warm")?.addEventListener("input", (e) => ($("#wOut").textContent = `${e.target.value} K`));
+  $("#lightsOn")?.addEventListener("click", () => sendLights(true, "Lights on."));
+  $("#lightsOff")?.addEventListener("click", () => sendLights(false, "Lights off."));
+  $("#sleep")?.addEventListener("click", () => sendLights(false, data.next ? `Good night. Alarm set for ${data.next.text}.` : "Good night. Lights off (alarm is off!)."));
+  $("#bright")?.addEventListener("change", () => sendLights(true, "Lights updated."));
+  $("#warm")?.addEventListener("change", () => sendLights(true, "Lights updated."));
 }
 
-async function act(path, body, ok) {
-  try { data = await api(path, body); message = { kind: "good", text: ok }; }
-  catch (err) { message = { kind: "bad", text: err.message }; }
-  render();
+function renderReady() {
+  const d = data;
+  const r = d.readiness;
+  $("#ready-slot").innerHTML = `<section>
+    <h2><span>Ready for the morning?</span><span class="pill ${r.ready ? "ok" : "no"}">${r.ready ? "ready" : "not ready"}</span></h2>
+    ${r.ready ? `<div class="dim">Speakers, lights and phone are all reachable.</div>` : `<ul>${r.problems.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>`}
+    <div class="dim" style="margin-top:8px;font-size:14px">Phone: ${esc(d.phone || "not connected")}</div>
+    <div class="buttons"><button type="button" class="ghost" id="test" ${d.locked ? "disabled" : ""}>Test whole alarm</button></div>
+    <div class="dim" style="font-size:14px;margin-top:6px">A test rings at 30% volume with 1-minute check-ins, 2 of them, and can be stopped.</div>
+  </section>`;
+  $("#test")?.addEventListener("click", async () => {
+    try {
+      data = await api("/api/test", null);
+      showToast("Test started.", "good");
+    } catch (err) {
+      showToast(err.message, "bad");
+    }
+    renderAll(false);
+  });
 }
+
+function renderSettings(force = false) {
+  const d = data;
+  const devicesSig = JSON.stringify(d.devices);
+  if (!force && dirty && lastLocked === d.locked) return;
+  if (!force && $("#settings") && lastLocked === d.locked && lastDevicesSig === devicesSig && document.activeElement?.closest?.("#settings")) return;
+  lastLocked = d.locked;
+  lastDevicesSig = devicesSig;
+
+  const s = d.settings;
+  const lock = d.locked;
+  const extra = ["#0000ff", "#ffffff"];
+  const colours = [0, 1, 2].map((i) => ({ value: s.lightColors[i] ?? extra[i - 1] ?? "#ff0000", used: i < s.lightColors.length }));
+  const pick = (i, c) => `<label class="swatch"><input type="color" name="colour${i}" value="${esc(c.value)}">${i === 0 ? "" : `<input type="checkbox" name="useColour${i}" ${c.used ? "checked" : ""}> use`}</label>`;
+  const box = (kind, list, chosen) =>
+    list.length
+      ? list.map((e) => `<label class="check"><input type="checkbox" name="${kind}" value="${esc(e.id)}" ${chosen.includes(e.id) ? "checked" : ""}> ${esc(e.name)} <span class="dim">(${esc(e.state)})</span></label>`).join("")
+      : `<div class="dim">None in Home Assistant yet.</div>`;
+
+  $("#settings-slot").innerHTML = `<section>
+    <h2><span>Settings</span><span id="unsaved-pill" class="pill warn hidden">unsaved</span></h2>
+    ${lock ? `<div class="msg">${esc(lock[0].toUpperCase() + lock.slice(1))}.</div>` : ""}
+    <form id="settings" novalidate><fieldset ${lock ? "disabled" : ""}>
+      <div class="row"><span>Alarm on</span><input type="checkbox" name="enabled" ${s.enabled ? "checked" : ""}></div>
+      <div class="row"><span>Wake-up time</span><input type="time" name="time" value="${esc(s.time)}" required></div>
+      <div class="row" id="row-checkins"><span>Number of check-ins</span>${stepperHtml("checkins", s.checkins, 0, 24, 1)}</div>
+      <div class="row" id="row-checkinMinutes"><span>Minutes between check-ins</span>${stepperHtml("checkinMinutes", s.checkinMinutes, 1, 120, 1)}</div>
+      <div class="row" id="row-answerMinutes"><span>Minutes to answer a check-in</span>${stepperHtml("answerMinutes", s.answerMinutes, 1, 30, 1)}</div>
+      <div class="summary" id="schedule-summary">${esc(scheduleSummary(s.checkinMinutes, s.checkins, s.answerMinutes))}</div>
+      <div class="row"><span>Volume %</span>${stepperHtml("volume", s.volume, 10, 100, 5)}</div>
+      <div class="row stack"><span>Sound (file in PC's alarm folder like wake-me-up.mp3, or link; empty = beep)</span><input type="text" name="song" value="${esc(s.song)}" placeholder="wake-me-up.mp3"></div>
+      <div class="row stack"><span>Speakers</span>${box("speakers", d.devices.speakers, s.speakers)}</div>
+      <div class="row stack"><span>Lights</span>${box("lights", d.devices.lights, s.lights)}</div>
+      <div class="row"><span>Light pattern</span><select name="lightPattern">${Object.entries(d.lightPatterns).map(([k, v]) => `<option value="${k}" ${k === s.lightPattern ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></div>
+      <div class="row"><span>Speed <b id="speedOut">${(s.lightSpeedMs / 1000).toFixed(1)} s</b></span><input type="range" name="lightSpeedMs" min="200" max="5000" step="100" value="${s.lightSpeedMs}"></div>
+      <div class="row"><span>Colours (colour bulbs)</span><span class="swatches">${colours.map((c, i) => pick(i, c)).join("")}</span></div>
+      <div class="row"><span>White bulbs <b id="kOut">${s.whiteKelvin} K</b></span><input type="range" name="whiteKelvin" min="2200" max="6500" step="100" value="${s.whiteKelvin}"></div>
+      <div class="buttons"><button type="button" class="ghost" id="preview" ${d.run ? "disabled" : ""}>Preview lights</button></div>
+      <div id="settings-msg">${settingsMessage ? `<div class="msg ${settingsMessage.kind}">${esc(settingsMessage.text)}</div>` : ""}</div>
+      <div class="buttons"><button type="submit" id="save-btn">${saving ? "Saving..." : "Save settings"}</button></div>
+    </fieldset></form>
+  </section>`;
+
+  const form = $("#settings");
+  form.querySelector('input[name="lightSpeedMs"]')?.addEventListener("input", (e) => ($("#speedOut").textContent = `${(e.target.value / 1000).toFixed(1)} s`));
+  form.querySelector('input[name="whiteKelvin"]')?.addEventListener("input", (e) => ($("#kOut").textContent = `${e.target.value} K`));
+
+  form.querySelectorAll(".stepper").forEach((wrap) => {
+    const inp = wrap.querySelector("input");
+    const min = Number(wrap.dataset.min);
+    const max = Number(wrap.dataset.max);
+    const step = Number(wrap.dataset.step);
+    const bump = (delta) => {
+      const cur = parseInt(inp.value.trim(), 10);
+      const base = Number.isInteger(cur) ? cur : min;
+      const next = Math.min(max, Math.max(min, base + delta));
+      inp.value = String(next);
+      settingsMessage = null;
+      const m = $("#settings-msg");
+      if (m) m.innerHTML = "";
+      updateSummaryAndDirty();
+    };
+    wrap.querySelector(".step-dec").addEventListener("click", () => bump(-step));
+    wrap.querySelector(".step-inc").addEventListener("click", () => bump(step));
+  });
+
+  const onEdit = () => {
+    settingsMessage = null;
+    const m = $("#settings-msg");
+    if (m) m.innerHTML = "";
+    updateSummaryAndDirty();
+  };
+  form.addEventListener("input", onEdit);
+  form.addEventListener("change", onEdit);
+
+  $("#preview")?.addEventListener("click", async () => {
+    try {
+      const payload = formSettings(form);
+      data = await api("/api/lights/preview", payload);
+      showToast("Previewing the lights for a few seconds.", "good");
+    } catch (err) {
+      settingsMessage = { kind: "bad", text: err.message };
+      const m = $("#settings-msg");
+      if (m) m.innerHTML = `<div class="msg bad">${esc(err.message)}</div>`;
+      showToast(err.message, "bad");
+    }
+  });
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    saveSettings();
+  });
+
+  updateSummaryAndDirty();
+}
+
+async function saveSettings() {
+  const form = $("#settings");
+  if (!form || saving) return;
+  let payload;
+  try {
+    payload = formSettings(form);
+  } catch (err) {
+    settingsMessage = { kind: "bad", text: err.message };
+    const m = $("#settings-msg");
+    if (m) m.innerHTML = `<div class="msg bad">${esc(err.message)}</div>`;
+    showToast(err.message, "bad", 4500);
+    return;
+  }
+  saving = true;
+  const btn = $("#save-btn");
+  const barBtn = $("#bar-save");
+  if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
+  if (barBtn) { barBtn.disabled = true; barBtn.textContent = "Saving..."; }
+  try {
+    data = await api("/api/settings", payload);
+    dirty = false;
+    settingsMessage = { kind: "good", text: "Settings saved." };
+    showToast("Settings saved.", "good");
+    renderAll(true);
+  } catch (err) {
+    settingsMessage = { kind: "bad", text: err.message };
+    const m = $("#settings-msg");
+    if (m) m.innerHTML = `<div class="msg bad">${esc(err.message)}</div>`;
+    showToast(err.message, "bad", 4500);
+  } finally {
+    saving = false;
+    const b = $("#save-btn");
+    const bb = $("#bar-save");
+    if (b) { b.disabled = false; b.textContent = "Save settings"; }
+    if (bb) { bb.disabled = false; bb.textContent = "Save"; }
+  }
+}
+
+function renderHistory() {
+  const d = data;
+  $("#history-slot").innerHTML = `<section class="hist"><h2>History</h2>${d.history.map((h) => `<div><span>${esc(h.time)}</span><span>${esc(h.text)}</span></div>`).join("") || `<div class="dim">Nothing yet.</div>`}</section>`;
+}
+
+function renderDynamic() {
+  renderTop();
+  renderRun();
+  renderLights();
+  renderReady();
+  renderHistory();
+}
+
+function renderAll(forceSettings = false) {
+  renderDynamic();
+  renderSettings(forceSettings);
+}
+
+$("#bar-save").addEventListener("click", () => saveSettings());
+$("#bar-reset").addEventListener("click", () => {
+  dirty = false;
+  settingsMessage = null;
+  renderSettings(true);
+  showToast("Changes discarded.", "good");
+});
 
 async function poll() {
   try {
     const next = await (await fetch("/api/state", { cache: "no-store" })).json();
-    const changed = JSON.stringify(next.run) !== JSON.stringify(data.run);
+    const runChanged = JSON.stringify(next.run) !== JSON.stringify(data.run);
+    const settingsChanged = JSON.stringify(next.settings) !== JSON.stringify(data.settings);
     data = next;
-    if (changed) message = null;
-    // Don't redraw under the user's fingers while they type an answer, emergency phrase, or edit settings.
-    if (!editing && !showEmergency && document.activeElement?.id !== "ans" && document.activeElement?.type !== "range") render();
-    else if (changed && document.activeElement?.id === "ans") render();
+    if (runChanged) runMessage = null;
+    renderDynamic();
+    if (!dirty && (settingsChanged || lastLocked !== data.locked)) renderSettings(false);
+    else if (lastLocked !== data.locked) renderSettings(true);
   } catch {}
 }
 
-render();
+renderAll(true);
 setInterval(poll, 3000);
 setInterval(() => document.querySelectorAll("[data-left]").forEach((el) => (el.textContent = left(el.dataset.left))), 1000);
 </script>
