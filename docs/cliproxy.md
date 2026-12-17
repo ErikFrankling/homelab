@@ -88,25 +88,23 @@ The value is stored in the auth file on the PVC. Set it in the panel's edit dial
   `gemini-3.8-flash` (-high). Every Antigravity login added to the hub inherits
   them automatically (no per-account auth-file edits needed). To update live
   without a pod restart, `PUT /v8/management/config/oauth/model-alias`.
-- **Claude models (account-specific, last resort)**: `erik.frankling@gmail.com`'s
-  Cloud Code tier also serves `claude-opus-5-5` and `claude-sonnet-5-5`
-  (low/medium/high) over the Anthropic wire. Its auth file carries
-  **per-account** `model_aliases` `claude-opus-5-5 → claude-opus-5-5-high` and
-  `claude-sonnet-5-5 → claude-sonnet-5-5-high` (`fork: true`) and **priority
-  -2** (Erik, 2026-12-15: "I do like using that usage but I have to be able to
-  use my normal Claude Code accounts"). So Claude Code gets the real Claude
-  accounts first (0, then patriktang at -1) and this login only when all of them
-  are rate-limited. Never raise its priority. Side effect: for Gemini it is
-  also behind `ef.pro454@gmail.com`. A re-sign-in rewrites the auth file:
-  re-add the aliases and priority via `GET /v0/management/auth-files/download`
-  + `POST /v0/management/auth-files?name=<file>`. Do **not** run Claude
-  through `agy` — agy drops `tool_use.id` on Claude tool calls (2026-12-11);
-  the Anthropic wire is the only path where Claude tool use survives.
+- **Claude models via `agy` (updated 2026-12-17)**: every Antigravity login
+  serves `claude-opus-5-5-{high,medium,low}` and
+  `claude-sonnet-5-5-{high,medium,low}`. CLIProxyAPI `v8.1.21+` (#8972)
+  synthesizes missing Claude tool call IDs for `agy`, so these models are
+  included in `agy`'s `AGY_LLM_GATEWAY_MODELS` allowlist and pool across all
+  Antigravity accounts at default priority `0`. Do **not** alias bare
+  `claude-opus-5-5` / `claude-sonnet-5-5` on Antigravity to route Claude Code
+  into Antigravity: Google's Antigravity WAF flags Claude Code's system prompt
+  with fake `429 RESOURCE_EXHAUSTED` (#7904, #8744), and stripping those lines
+  with `sensitive-patterns-replace` triggers permanent `403 TOS_VIOLATION`
+  account bans.
 - **Clients**: dotfiles `modules/home-manager/cliproxy` installs an `agy` wrapper
   that runs Google's agent in its LLM gateway mode against this hub
-  (`AGY_LLM_GATEWAY_URL`, the client key, wire protocol `genai`, a Gemini-only
-  `AGY_LLM_GATEWAY_MODELS` allowlist). T3 Code's Antigravity provider on the pc
-  and samsung-ablo runs that `agy`, so neither signs in to Google itself.
+  (`AGY_LLM_GATEWAY_URL`, the client key, wire protocol `genai`, an
+  `AGY_LLM_GATEWAY_MODELS` allowlist with Gemini + Antigravity Claude models).
+  T3 Code's Antigravity provider on the pc and samsung-ablo runs that `agy`, so
+  neither signs in to Google itself.
 
 ### Antigravity troubleshooting (2026-12-08/10)
 
