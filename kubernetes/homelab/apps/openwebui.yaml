@@ -32,7 +32,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: openwebui
-          image: ghcr.io/open-webui/open-webui:latest-slim@sha256:3b7c536d0441ffe9fe38f214f371d294e62e67d1d3dd8fe85bfda2a6379cfbe4
+          image: ghcr.io/open-webui/open-webui:latest-slim@sha256:9cf58d56bbbe5310cb80c9a9511efd1ce18df6b667868fcf08a8b5ba76d81d69
           imagePullPolicy: IfNotPresent
           env:
             - name: ENABLE_RAG_WEB_SEARCH
