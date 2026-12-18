@@ -248,7 +248,9 @@ function renderRun() {
     return;
   }
   const active = document.activeElement?.id;
-  if (showEmergency && active === "emergencyPhrase") return;
+  const prevEmEl = $("#emergencyPhrase");
+  const keepEmValue = prevEmEl ? prevEmEl.value : "";
+  const wasEmFocused = active === "emergencyPhrase";
   const asking = r.phase === "ringing" || r.phase === "checkin";
   const canAnswerHere = asking && !d.desktopOnly && r.question != null;
   const title = r.phase === "ringing" ? "Wake up!" : r.phase === "checkin" ? "Check-in: are you up?" : "You're up. Stay up.";
@@ -256,11 +258,12 @@ function renderRun() {
   if (r.phase === "awake") sub += ` · next in <b data-left="${r.nextCheckinAt}">${left(r.nextCheckinAt)}</b>`;
   if (r.phase === "checkin") sub += ` · answer within <b data-left="${r.deadlineAt}">${left(r.deadlineAt)}</b> or it rings again`;
   const canEmergency = !r.test && (r.canEmergencyOff ?? r.phase !== "ringing");
+  if (!canEmergency) showEmergency = false;
   const emergencyUi = canEmergency
     ? showEmergency
       ? `<div class="em-box"><div class="dim" style="font-size:14px">Ends today's whole alarm queue and resolves pages. Type <b>I am up</b> to confirm:</div>
-          <form id="emergencyForm"><input id="emergencyPhrase" type="text" autocomplete="off" placeholder="I am up"><button type="submit" class="danger">Turn off</button><button type="button" class="ghost" id="cancelEmergency">Cancel</button></form></div>`
-      : `<div class="buttons"><button type="button" class="ghost" id="emergency">Emergency off (meeting)</button></div>`
+          <form id="emergencyForm"><input id="emergencyPhrase" type="text" autocomplete="off" placeholder="I am up" value="${esc(keepEmValue)}"><button type="submit" class="danger">Turn off</button><button type="button" class="ghost" id="cancelEmergency">Cancel</button></form></div>`
+      : `<div class="buttons"><button type="button" class="danger" id="emergency">Emergency off (meeting)</button></div>`
     : `<div class="dim" style="margin-top:10px;font-size:14px">Solve the first sum on your PC. Once you have, emergency off (meeting) stays available here for the rest of the morning.</div>`;
   $("#run-slot").innerHTML = `<section class="${r.phase === "ringing" ? "ring" : r.phase === "checkin" ? "checkin" : ""}">
     <h2>${r.test ? "Test run" : "Alarm"}</h2>
@@ -272,6 +275,13 @@ function renderRun() {
     ${r.test ? `<div class="buttons"><button class="ghost" id="stoptest">Stop test</button></div>` : emergencyUi}
   </section>`;
   if (active === "ans") $("#ans")?.focus();
+  if (wasEmFocused) {
+    const inp = $("#emergencyPhrase");
+    if (inp) {
+      inp.focus();
+      inp.setSelectionRange(inp.value.length, inp.value.length);
+    }
+  }
   $("#answer")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
