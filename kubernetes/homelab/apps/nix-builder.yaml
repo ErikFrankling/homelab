@@ -71,7 +71,7 @@ spec:
               readOnly: true
       containers:
         - name: builder
-          image: debian:13-slim@sha256:ab3b3c8c5159eebfca4376430132d53c4d425f869c765ecbe47177a030da575d
+          image: debian:13-slim@sha256:110eb7328fd5fe79e6ffe98b9049db1d444f645f6978f5b3575aefdf998d4dea
           imagePullPolicy: IfNotPresent
           command: ["/bin/bash", "/config/entrypoint.sh"]
           ports:
@@ -115,7 +115,7 @@ spec:
               name: config
               readOnly: true
         - name: cache
-          image: debian:13-slim@sha256:ab3b3c8c5159eebfca4376430132d53c4d425f869c765ecbe47177a030da575d
+          image: debian:13-slim@sha256:110eb7328fd5fe79e6ffe98b9049db1d444f645f6978f5b3575aefdf998d4dea
           imagePullPolicy: IfNotPresent
           command: ["/nix/var/builder/bin/harmonia-cache"]
           env:
