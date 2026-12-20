@@ -68,7 +68,7 @@ spec:
                 - ALL
       containers:
         - name: llama-server
-          image: ghcr.io/ggml-org/llama.cpp:server@sha256:b5197d09c3a2c93bd2b8348b4e9c1080975213ed101f3af1b96276f27ab9a30b
+          image: ghcr.io/ggml-org/llama.cpp:server@sha256:ab99642c0973d2fd4ba23b8ebfd3431b68f3008fcb2ba0273ef26958828b7131
           imagePullPolicy: IfNotPresent
           args:
             - -m
