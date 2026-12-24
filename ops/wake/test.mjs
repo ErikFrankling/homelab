@@ -287,6 +287,16 @@ try {
   L.start(st, at);
   check(L.emergencyOff(st, at, "nope") && st.run.phase === "ringing", "logic: not without the phrase while ringing");
   check(L.emergencyOff(st, at, "I am up") === null && st.run === null, "logic: ends it while ringing, before any sum (away from home)");
+  // Away mode: off and back on with one button, even in the locked hour; not over a running alarm.
+  {
+    const aw = { settings: { ...L.DEFAULT_SETTINGS, time: "07:00" }, history: [] };
+    const six = new Date(2026, 11, 24, 6, 30);
+    check(L.locked(aw, six) && L.setAway(aw, six, true) === null && !aw.settings.enabled && L.nextAlarm(aw, six) === null, "logic: away switches the alarm off, in the locked hour too");
+    check(!L.tick(aw, new Date(2026, 11, 24, 7, 0)) && !aw.run, "logic: away: no alarm at the wake time");
+    check(L.setAway(aw, six, false) === null && aw.settings.enabled && L.nextAlarm(aw, six), "logic: back: the alarm is on again");
+    L.start(aw, six);
+    check(L.setAway(aw, six, true) && aw.settings.enabled && aw.run, "logic: away is refused over a running alarm (emergency off first)");
+  }
   L.start(st, at);
   L.answer(st, at, String(L.expected(st.run.question)));
   check(L.emergencyOff(st, at, "nope") && st.run.phase === "awake", "logic: not without the phrase");

@@ -41,6 +41,12 @@ starts as soon as it is back, up to 45 minutes late. The only way out besides
 the sums is the cluster itself (scaling the deployment down, editing the
 state file), deliberately out of reach from bed.
 
+**Out of town** (Erik, 2026-12-24: "a button to turn it on and off when I'm
+out of town"): "I'm away: alarm off" at the top of the page switches the whole
+alarm off (no speaker, lights, phone or pages) until "I'm back: alarm on". It
+works in the locked hour before the alarm too; over a running alarm, the
+emergency off comes first.
+
 **Emergency off** (for a meeting; Erik, 2026-12-03: "a way to actually
 guarantee it will be quiet"): a button on the page (with an inline `"I am up"`
 confirmation box, no browser `prompt()`) at any point of a real run, ringing
@@ -121,4 +127,5 @@ kubectl -n homelab exec deploy/wake -- cat /data/state.json
 - `POST /api/settings {...}`: 409 while locked
 - `POST /api/test`, `POST /api/test/stop` (test runs only)
 - `POST /api/emergency-off {"phrase": "I am up"}`: ends a real run (ringing too), 409 without the phrase
+- `POST /api/away {"away": true|false}`: away mode, the alarm off until back; works in the locked hour, 409 over a running alarm
 - `GET /healthz`

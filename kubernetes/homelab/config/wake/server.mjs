@@ -659,6 +659,13 @@ createServer(async (req, res) => {
       preview = { until: Date.now() + PREVIEW_MS, settings: s, saved };
       return send(res, 200, view(isDesktop));
     }
+    if (url.pathname === "/api/away") {
+      const why = L.setAway(state, now, Boolean(input.away));
+      if (why) return send(res, 409, { error: `Not now: ${why}.` });
+      save();
+      loop();
+      return send(res, 200, view(isDesktop));
+    }
     if (url.pathname === "/api/emergency-off") {
       const why = L.emergencyOff(state, now, input.phrase);
       if (why) return send(res, 409, { error: `Not now: ${why}.` });

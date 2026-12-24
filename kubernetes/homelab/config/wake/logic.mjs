@@ -173,6 +173,18 @@ export function emergencyOff(state, now, phrase) {
   return null;
 }
 
+// Away mode (Erik, 2026-12-24: "a button to turn it on and off when I'm out
+// of town"): the alarm is switched off until switched back on. Unlike the
+// settings it works in the hour before the alarm too; during a run, the
+// emergency off ends today's run first. Returns null, else why not.
+export function setAway(state, now, away) {
+  if (state.run && !state.run.test) return "the alarm is running: turn today's off with the emergency off first";
+  if (state.run?.test) state.run = null;
+  state.settings = { ...state.settings, enabled: !away };
+  log(state, now, away ? "Away: the alarm is off until you are back" : "Back: the alarm is on");
+  return null;
+}
+
 export function stopTest(state, now) {
   if (!state.run?.test) return false;
   state.run = null;
