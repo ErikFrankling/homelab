@@ -43,9 +43,9 @@ state file), deliberately out of reach from bed.
 
 **Emergency off** (for a meeting; Erik, 2026-12-03: "a way to actually
 guarantee it will be quiet"): a button on the page (with an inline `"I am up"`
-confirmation box, no browser `prompt()`) once the first ring has been answered
-on the PC — staying available during the quiet wait, check-ins, and even if a
-later check-in is missed while away from the PC. It ends the day's run, quiets
+confirmation box, no browser `prompt()`) at any point of a real run, ringing
+included (Erik, 2026-12-24, away from home while it rang: the old rule, only
+after the first sum on the PC, left him no way to turn it off). It ends the day's run, quiets
 the devices and resolves the incident.io pages, so nothing more sounds that
 day. For a meeting you know about, switch the alarm off or move it in Settings
 the evening before.
@@ -120,5 +120,5 @@ kubectl -n homelab exec deploy/wake -- cat /data/state.json
 - `POST /api/answer {"answer": "231"}`: requires `X-Wake-Desktop-Token` when `DESKTOP_TOKEN` is set (403 from the website)
 - `POST /api/settings {...}`: 409 while locked
 - `POST /api/test`, `POST /api/test/stop` (test runs only)
-- `POST /api/emergency-off {"phrase": "I am up"}`: ends a real run, 409 while it rings
+- `POST /api/emergency-off {"phrase": "I am up"}`: ends a real run (ringing too), 409 without the phrase
 - `GET /healthz`

@@ -172,7 +172,7 @@ try {
   check((await post("/api/test/stop")).status === 409, "can't stop a real alarm as if it were a test");
   check((await post("/api/test")).status === 409, "can't start a test over it");
   check(!("stop" in (await state())), "the API has no stop for a real run");
-  check((await post("/api/emergency-off", { phrase: "I am up" })).status === 409, "no emergency off while it rings");
+  check((await post("/api/emergency-off", { phrase: "off" })).status === 409 && (await state()).run.canEmergencyOff && (await phase()) === "ringing", "while it rings the emergency off is offered and needs the phrase");
 
   // Turning the speaker down, muting or pausing it doesn't help.
   let t = Date.now();
@@ -285,7 +285,9 @@ try {
   const st = { settings: { ...L.DEFAULT_SETTINGS }, history: [] };
   const at = new Date();
   L.start(st, at);
-  check(L.emergencyOff(st, at, "I am up") && st.run, "logic: not while it rings");
+  check(L.emergencyOff(st, at, "nope") && st.run.phase === "ringing", "logic: not without the phrase while ringing");
+  check(L.emergencyOff(st, at, "I am up") === null && st.run === null, "logic: ends it while ringing, before any sum (away from home)");
+  L.start(st, at);
   L.answer(st, at, String(L.expected(st.run.question)));
   check(L.emergencyOff(st, at, "nope") && st.run.phase === "awake", "logic: not without the phrase");
   check(L.emergencyOff(st, at, " i am UP ") === null && st.run === null && /Emergency off/.test(st.history.at(-1).text), "logic: ends the run once awake");

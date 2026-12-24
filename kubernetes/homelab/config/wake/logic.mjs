@@ -6,9 +6,8 @@
 //   checkin  a softer ring with a new sum, `answerMinutes` to answer it
 // A check-in left unanswered goes back to ringing and the count starts over.
 // The run ends after `checkins` check-ins in a row are answered, or with the
-// emergency off (a meeting, say): it ends a real run, but only once the first
-// ring has been answered and not while it rings, and only with the phrase
-// typed, so it never replaces waking up. A test run can always be stopped. Settings are locked during a run and in the hour before the wake
+// emergency off (a meeting, away from home): it ends a real run at any time,
+// ringing too, with the phrase typed. A test run can always be stopped. Settings are locked during a run and in the hour before the wake
 // time, so the alarm can't be switched off half-asleep.
 
 export const DEFAULT_SETTINGS = {
@@ -155,14 +154,11 @@ export function answer(state, now, value, { minuteMs = 60e3, rand } = {}) {
 
 export const EMERGENCY_PHRASE = "I am up";
 
-// Emergency off is allowed for a real run once the first ring has been answered
-// on the PC — including during check-ins or if a later check-in was missed while
-// away from the PC.
+// Emergency off works for any real run, even while it rings (Erik, 2026-12-24,
+// away from home with the alarm ringing: "I can't turn it off ... turn it
+// off"): the typed phrase is the only guard.
 export function canEmergencyOff(state) {
-  const run = state.run;
-  if (!run || run.test) return false;
-  if (run.phase !== "ringing" || run.answeredOnce || run.done > 0) return true;
-  return (state.history || []).some((h) => h.at >= run.startedAt && /^Answered: awake/.test(h.text));
+  return Boolean(state.run && !state.run.test);
 }
 
 // Returns null when it ended the run, else why not.

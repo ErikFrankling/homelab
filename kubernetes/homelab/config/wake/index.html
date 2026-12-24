@@ -264,7 +264,7 @@ function renderRun() {
       ? `<div class="em-box"><div class="dim" style="font-size:14px">Ends today's whole alarm queue and resolves pages. Type <b>I am up</b> to confirm:</div>
           <form id="emergencyForm"><input id="emergencyPhrase" type="text" autocomplete="off" placeholder="I am up" value="${esc(keepEmValue)}"><button type="submit" class="danger">Turn off</button><button type="button" class="ghost" id="cancelEmergency">Cancel</button></form></div>`
       : `<div class="buttons"><button type="button" class="danger" id="emergency">Emergency off (meeting)</button></div>`
-    : `<div class="dim" style="margin-top:10px;font-size:14px">Solve the first sum on your PC. Once you have, emergency off (meeting) stays available here for the rest of the morning.</div>`;
+    : "";
   $("#run-slot").innerHTML = `<section class="${r.phase === "ringing" ? "ring" : r.phase === "checkin" ? "checkin" : ""}">
     <h2>${r.test ? "Test run" : "Alarm"}</h2>
     <div class="big">${title}</div>
