@@ -26,7 +26,7 @@ spec:
       runtimeClassName: nvidia
       containers:
         - name: kokoro-tts
-          image: ghcr.io/remsky/kokoro-fastapi-gpu:v0.10.0-cu126@sha256:f027cfc59d7ae3cb283365248b3177c68d36bc5701c1385783a285262316687b
+          image: ghcr.io/remsky/kokoro-fastapi-gpu:v0.11.0-cu126@sha256:330bdf5ee326762363307bc471650cc71794f86110c008ca765d2bb03a8fe03f
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8880
