@@ -57,7 +57,7 @@ spec:
             # of nixos-unstable, which only advances once Hydra has built it.
             - name: NIXPKGS_REV
               # renovate: datasource=git-refs depName=https://github.com/NixOS/nixpkgs currentValue=nixos-unstable
-              value: cdaea047fcab9e534ffff5011e32872ec500665d
+              value: 08188e72276848880a783b2a36619fe3766f3173
           resources:
             limits:
               memory: 2Gi
