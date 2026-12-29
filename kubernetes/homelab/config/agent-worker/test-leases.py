@@ -39,6 +39,26 @@ with tempfile.TemporaryDirectory(prefix='lease-fixtures-', dir=Path.cwd()) as tm
         out, err = p.communicate('done\n', timeout=5)
         assert p.returncode == 0, (out, err)
 
+    built = tree('built')
+    gone = ['node_modules/.bin/x', 'app/node_modules/.modules.yaml', 'app/.cxx/x', 'target/debug/.fingerprint/x',
+            'target/debug/deps/x', 'target/wasm32/release/.fingerprint/x', 'target/wasm32/release/deps/x']
+    kept = ['trace.jsonl', 'app/src/main.rs', 'target/criterion/result.json', 'target/run.jsonl',
+            'test/fixtures/node_modules/pkg/index.js', 'deps/notes.md']
+    for name in gone + kept:
+        (built / name).parent.mkdir(parents=True, exist_ok=True)
+        (built / name).write_text('x')
+    (root / 'elsewhere').mkdir()
+    (root / 'elsewhere/x').write_text('x')
+    (built / 'app/node_modules/link').symlink_to(root / 'elsewhere')
+    ready.touch()
+    run('lease_retire "$1" stripped', built)
+    built, = (root / 'retired-workspaces').glob('built.*')
+    assert not [n for n in gone if (built / n).exists()]
+    assert not [n for n in kept if not (built / n).exists()]
+    assert (root / 'elsewhere/x').exists()
+    ready.unlink()
+    print('PASS retirement removes build output and keeps sources, results and traces')
+
     borrowed = tree('borrowed')
     own = tree('own')
     run('lease_retain "$1" owner', borrowed, ok=False)

@@ -666,10 +666,12 @@ lease publication leaves a `.pending` record that protects the resource.
 Workspace age/budget cleanup and store cleanup use this authority. Unleased,
 inactive candidates are **atomically renamed on the same filesystem** into
 `/nix/var/worker/retired-workspaces/NAME.UUID`, with an append-only
-`leases/retirements.log`. All bytes, traces, symlinks and unfinished output stay
-intact. This removes the live name but does **not** reclaim disk; sustained disk
-pressure needs an owner-reviewed storage plan, never automatic deletion of
-unfinished work. Completed/partial `.jobs` receipts are retained; reusing a job
+`leases/retirements.log`. Then `lease_strip` deletes what a build tool makes
+again: installed `node_modules`, Android's `.cxx` and Cargo's profile
+directories (`target/debug`, `target/release`). Sources, traces, results and
+unfinished output stay for good. Before 29 December 2026 the build output stayed
+too: about 300 GB in six weeks, the node at 95 %, and Kubernetes evicted pods all
+day, the nightly's builder among them. Erik approved deleting build output only. Completed/partial `.jobs` receipts are retained; reusing a job
 key first renames its old receipt into `/nix/var/worker/job-history/`. Neither
 archive participates in automatic pruning.
 

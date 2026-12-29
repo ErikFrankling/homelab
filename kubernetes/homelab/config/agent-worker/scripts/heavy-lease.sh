@@ -99,6 +99,16 @@ lease_admit() { # own workspace, plus an explicitly declared borrowed target
     lease_fail 'HEAVY_TARGET_LEASE requires explicit CARGO_TARGET_DIR'; return 1
   fi
 }
+lease_strip() { # retired directory: delete only what a build tool makes again
+  # Installed packages (.bin or the installer's own record; a test fixture named
+  # node_modules has neither), Android's native build, and Cargo's profile
+  # directories. Whatever else lies in a Cargo target (criterion, logs) stays.
+  find "$1" -xdev -type d \( \
+    \( -name node_modules -prune \( -exec test -e '{}/.bin' \; -o -exec test -e '{}/.modules.yaml' \; -o -exec test -e '{}/.package-lock.json' \; \) \) \
+    -o \( -name .cxx -prune \) \
+    -o \( -exec test -d '{}/.fingerprint' \; -exec test -d '{}/deps' \; -prune \) \
+  \) -print0 | xargs -0r ionice -c3 rm -rf --one-file-system --
+}
 lease_retire() (
   local resource=$1 reason=${2:-released} entry destination
   resource=$(lease_resource "$resource") || exit 1
@@ -113,15 +123,16 @@ lease_retire() (
     lease_fail "legacy job uses $resource"; exit 1
   fi
   [ -d "$resource" ] || exit 1
-  # Lossless same-filesystem retirement: never destroy traces or unfinished
-  # outputs as a side effect of a size budget. This does not reclaim disk.
+  # Same-filesystem retirement: never destroy sources, traces or unfinished
+  # outputs as a side effect of a size budget. Only build output goes.
   mkdir -p "$lease_state/retired-workspaces" || exit 1
   [ "$(stat -c %d -- "$resource")" = "$(stat -c %d -- "$lease_state/retired-workspaces")" ] \
     || { lease_fail 'retirement must be an atomic same-filesystem rename'; exit 1; }
   destination=$lease_state/retired-workspaces/$(basename "$resource").$(cat /proc/sys/kernel/random/uuid)
   mv -T -- "$resource" "$destination" || exit 1
   printf '%s\t%s\t%s\t%s\n' "$(date -Is)" "$resource" "$destination" "$reason" >> "$lease_state/leases/retirements.log"
-  echo "retired $resource to $destination ($reason); bytes/traces preserved"
+  lease_strip "$destination" || echo "could not remove all build output of $destination" >&2
+  echo "retired $resource to $destination ($reason); build output removed, the rest kept"
 )
 lease_prune_workspaces() {
   local ws kb used_kb=0 work_budget=${HEAVY_WORK_BUDGET_GB:-15}
@@ -145,7 +156,7 @@ lease_prune_workspaces() {
   done < <(ls -1dtr "$lease_state/work"/*/ 2>/dev/null)
   mkdir -p "$lease_state/work/.stats"
   {
-    echo "measured $(date '+%F %H:%M'), $((used_kb / 1048576))G in all (retired bytes excluded, not reclaimed)"
+    echo "measured $(date '+%F %H:%M'), $((used_kb / 1048576))G in all (retired folders excluded)"
     for ws in "${!ws_kb[@]}"; do printf '%s\t%s\n' "${ws_kb[$ws]}" "$ws"; done \
       | sort -rn | head -8 | awk -F'\t' '{ printf "%.1fG\t%s\n", $1 / 1048576, $2 }'
   } > "$lease_state/work/.stats/workspaces.new" && mv "$lease_state/work/.stats/workspaces.new" "$lease_state/work/.stats/workspaces"
