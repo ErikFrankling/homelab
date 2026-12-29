@@ -40,9 +40,9 @@ with tempfile.TemporaryDirectory(prefix='lease-fixtures-', dir=Path.cwd()) as tm
         assert p.returncode == 0, (out, err)
 
     built = tree('built')
-    gone = ['node_modules/.bin/x', 'app/node_modules/.modules.yaml', 'app/.cxx/x', 'target/debug/.fingerprint/x',
+    gone = ['node_modules/.bin/x', 'app/node_modules/.modules.yaml', 'app/.cxx/x', 'app/build/intermediates/x', 'target/debug/.fingerprint/x',
             'target/debug/deps/x', 'target/wasm32/release/.fingerprint/x', 'target/wasm32/release/deps/x']
-    kept = ['trace.jsonl', 'app/src/main.rs', 'target/criterion/result.json', 'target/run.jsonl',
+    kept = ['trace.jsonl', 'app/src/main.rs', 'target/criterion/result.json', 'target/run.jsonl', 'app/build/outputs/app.apk',
             'test/fixtures/node_modules/pkg/index.js', 'deps/notes.md']
     for name in gone + kept:
         (built / name).parent.mkdir(parents=True, exist_ok=True)

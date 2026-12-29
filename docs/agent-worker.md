@@ -667,8 +667,8 @@ Workspace age/budget cleanup and store cleanup use this authority. Unleased,
 inactive candidates are **atomically renamed on the same filesystem** into
 `/nix/var/worker/retired-workspaces/NAME.UUID`, with an append-only
 `leases/retirements.log`. Then `lease_strip` deletes what a build tool makes
-again: installed `node_modules`, Android's `.cxx` and Cargo's profile
-directories (`target/debug`, `target/release`). Sources, traces, results and
+again: installed `node_modules`, Android's `.cxx` and
+`build/intermediates`, and Cargo's profile directories (`target/debug`, `target/release`). Sources, traces, results and
 unfinished output stay for good. Before 29 December 2026 the build output stayed
 too: about 300 GB in six weeks, the node at 95 %, and Kubernetes evicted pods all
 day, the nightly's builder among them. Erik approved deleting build output only. Completed/partial `.jobs` receipts are retained; reusing a job

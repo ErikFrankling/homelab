@@ -105,7 +105,7 @@ lease_strip() { # retired directory: delete only what a build tool makes again
   # directories. Whatever else lies in a Cargo target (criterion, logs) stays.
   find "$1" -xdev -type d \( \
     \( -name node_modules -prune \( -exec test -e '{}/.bin' \; -o -exec test -e '{}/.modules.yaml' \; -o -exec test -e '{}/.package-lock.json' \; \) \) \
-    -o \( -name .cxx -prune \) \
+    -o \( \( -name .cxx -o -path '*/build/intermediates' \) -prune \) \
     -o \( -exec test -d '{}/.fingerprint' \; -exec test -d '{}/deps' \; -prune \) \
   \) -print0 | xargs -0r ionice -c3 rm -rf --one-file-system --
 }
